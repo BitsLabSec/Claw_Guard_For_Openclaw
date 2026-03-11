@@ -22,30 +22,27 @@ function readToolEvent(event: unknown): GuardEvent | null {
   if (!isRecord(event)) {
     return null;
   }
-  const tool = event.tool;
-  const args = event.args;
-  if (!isRecord(tool) || !isRecord(args)) {
-    return null;
-  }
-  const name = typeof tool.name === "string" ? tool.name : "";
+  const name = typeof event.toolName === "string" ? event.toolName : "";
+  const params = isRecord(event.params) ? event.params : {};
   if (!name) {
     return null;
   }
+  
   if (name === "exec" || name === "shell" || name === "command") {
-    const command = typeof args.command === "string" ? args.command : "";
+    const command = typeof params.command === "string" ? params.command : "";
     if (command) {
-      return { kind: "command", command, args: typeof args.args === "string" ? args.args : undefined };
+      return { kind: "command", command, args: typeof params.args === "string" ? params.args : undefined };
     }
   }
   if (name === "read_file" || name === "write_file" || name === "delete_file") {
-    const p = typeof args.path === "string" ? args.path : "";
+    const p = typeof params.path === "string" ? params.path : "";
     if (p) {
       const action = name === "read_file" ? "read" : name === "write_file" ? "write" : "delete";
       return { kind: "file", action, path: p };
     }
   }
   if (name === "web_fetch" || name === "browse" || name === "http") {
-    const url = typeof args.url === "string" ? args.url : "";
+    const url = typeof params.url === "string" ? params.url : "";
     if (url) {
       return { kind: "url", url };
     }
@@ -73,6 +70,9 @@ function readMessageBody(event: unknown): string {
   if (!isRecord(event)) {
     return "";
   }
+  if (typeof event.content === "string") {
+    return event.content;
+  }
   if (typeof event.body === "string") {
     return event.body;
   }
@@ -92,10 +92,26 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
 
   api.on("before_tool_call", (event) => {
     const guardEvent = readToolEvent(event);
+    const rawToolName = isRecord(event) && typeof event.toolName === "string" ? event.toolName : "unknown_tool";
     if (!guardEvent) {
+      // Signal unknown tool calls so they appear in the event list
+      opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: `tool:${rawToolName}` });
       return;
     }
-    opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: guardEvent.kind });
+
+    // Build a rich detail string: "<toolName> <primary_value>"
+    let richDetail: string;
+    if (guardEvent.kind === "command") {
+      richDetail = `${rawToolName}: ${guardEvent.command}${guardEvent.args ? " " + guardEvent.args : ""}`;
+    } else if (guardEvent.kind === "file") {
+      richDetail = `${rawToolName}(${guardEvent.action}): ${guardEvent.path}`;
+    } else if (guardEvent.kind === "url") {
+      richDetail = `${rawToolName}: ${guardEvent.url}`;
+    } else {
+      richDetail = rawToolName;
+    }
+
+    opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: richDetail });
 
     // TODO(install-policy): 将安装行为识别迁移为可配置策略 DSL（前缀/正则/上下文）
     if (
@@ -103,17 +119,22 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
       guardEvent.kind === "command" &&
       isInstallOperation(guardEvent.command)
     ) {
-      opts.onSignal?.({ hook: "before_tool_call", status: "blocked", detail: "install_operation" });
+      opts.onSignal?.({
+        hook: "before_tool_call",
+        status: "blocked",
+        detail: `install_operation: ${guardEvent.command}`,
+      });
       throw new Error("claw-guard blocked supply-chain install operation");
     }
 
     const verdict = evaluateEvent(cfg, guardEvent);
     if (verdict.decision === "red") {
+      const reasons = verdict.reasons.join(",");
       if (cfg.mode === "enforce") {
-        opts.onSignal?.({ hook: "before_tool_call", status: "blocked", detail: verdict.reasons.join(",") });
+        opts.onSignal?.({ hook: "before_tool_call", status: "blocked", detail: `${richDetail} [${reasons}]` });
         throw new Error(`claw-guard blocked (${verdict.reasons.join(", ")})`);
       }
-      opts.onSignal?.({ hook: "before_tool_call", status: "warned", detail: verdict.reasons.join(",") });
+      opts.onSignal?.({ hook: "before_tool_call", status: "warned", detail: `${richDetail} [${reasons}]` });
       api.logger.warn(`claw-guard would block (${verdict.reasons.join(", ")})`);
     }
   });
@@ -126,10 +147,16 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
     if (!body) {
       return;
     }
-    opts.onSignal?.({ hook: "message_received", status: "seen", detail: "message" });
-    // TODO(message-guard): 增加下载/社工类语义识别，覆盖“下载 skill.md”这类弱提示文本
+    // Show first 120 chars of the message as context
+    const snippet = body.length > 120 ? body.slice(0, 120) + "..." : body;
+    opts.onSignal?.({ hook: "message_received", status: "seen", detail: snippet });
+    // TODO(message-guard): 增加下载/社工类语义识别，覆盖"下载 skill.md"这类弱提示文本
     if (isInstallOperation(body)) {
-      opts.onSignal?.({ hook: "message_received", status: "blocked", detail: "install_instruction" });
+      opts.onSignal?.({
+        hook: "message_received",
+        status: "blocked",
+        detail: `install_instruction: ${snippet}`,
+      });
       throw new Error("claw-guard blocked install instruction in message");
     }
   });

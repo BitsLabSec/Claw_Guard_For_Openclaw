@@ -39,7 +39,7 @@ describe("installHooks", () => {
     expect(handler).toBeTypeOf("function");
     expect(() =>
       handler?.(
-        { tool: { name: "command" }, args: { command: "danger" } },
+        { toolName: "command", params: { command: "danger" } },
         {},
       ),
     ).toThrow(/claw-guard blocked/);
@@ -61,7 +61,7 @@ describe("installHooks", () => {
     installHooks(api, cfg);
 
     const handler = handlers.get("before_tool_call");
-    handler?.({ tool: { name: "command" }, args: { command: "danger" } }, {});
+    handler?.({ toolName: "command", params: { command: "danger" } }, {});
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
@@ -80,8 +80,8 @@ describe("installHooks", () => {
     expect(() =>
       handler?.(
         {
-          tool: { name: "command" },
-          args: { command: "openclaw plugins install @safe/pkg" },
+          toolName: "command",
+          params: { command: "openclaw plugins install @safe/pkg" },
         },
         {},
       ),
@@ -99,7 +99,7 @@ describe("installHooks", () => {
     };
     installHooks(api, cfg);
     const handler = handlers.get("message_received");
-    expect(() => handler?.({ body: "openclaw skills install risky-skill" }, {})).toThrow(
+    expect(() => handler?.({ content: "openclaw skills install risky-skill" }, {})).toThrow(
       /blocked install instruction/,
     );
   });
