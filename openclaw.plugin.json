@@ -1,0 +1,92 @@
+{
+  "id": "claw-guard",
+  "name": "Claw Guard",
+  "description": "Agent security layer plugin for OpenClaw",
+  "version": "0.0.1",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "enabled": { "type": "boolean", "default": true },
+      "mode": { "type": "string", "enum": ["enforce", "audit"], "default": "enforce" },
+      "intercept": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "installOperations": { "type": "boolean", "default": true }
+        }
+      },
+      "log": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string" }
+        }
+      },
+      "openclaw": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "configPath": { "type": "string" },
+          "logPath": { "type": "string" }
+        }
+      },
+      "model": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": { "type": "string" }
+        }
+      },
+      "intel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "uploadEnabled": { "type": "boolean", "default": false },
+          "endpoint": { "type": "string" }
+        }
+      },
+      "rules": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "commands": { "type": "array", "items": { "type": "string" }, "default": [] },
+              "paths": { "type": "array", "items": { "type": "string" }, "default": [] },
+              "urls": { "type": "array", "items": { "type": "string" }, "default": [] }
+            }
+          },
+          "deny": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "commands": { "type": "array", "items": { "type": "string" }, "default": [] },
+              "paths": { "type": "array", "items": { "type": "string" }, "default": [] },
+              "urls": { "type": "array", "items": { "type": "string" }, "default": [] }
+            }
+          }
+        }
+      }
+    }
+  },
+  "uiHints": {
+    "enabled": { "label": "Enabled" },
+    "mode": { "label": "Mode", "help": "enforce blocks red decisions; audit never blocks." },
+    "intercept.installOperations": { "label": "Block Install Actions" },
+    "log.path": { "label": "Audit Log Path", "advanced": true },
+    "openclaw.configPath": { "label": "OpenClaw Config Path", "advanced": true },
+    "openclaw.logPath": { "label": "OpenClaw Log Path", "advanced": true },
+    "model.provider": { "label": "Security Model Provider", "advanced": true },
+    "intel.uploadEnabled": { "label": "Upload Telemetry", "advanced": true },
+    "intel.endpoint": { "label": "Bitslab Endpoint", "advanced": true },
+    "rules.allow.commands": { "label": "Allowlisted Commands", "advanced": true },
+    "rules.allow.paths": { "label": "Allowlisted Paths", "advanced": true },
+    "rules.allow.urls": { "label": "Allowlisted URLs", "advanced": true },
+    "rules.deny.commands": { "label": "Blocked Commands", "advanced": true },
+    "rules.deny.paths": { "label": "Blocked Paths", "advanced": true },
+    "rules.deny.urls": { "label": "Blocked URLs", "advanced": true }
+  }
+}

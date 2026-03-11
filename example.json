@@ -1,0 +1,173 @@
+{
+  "meta": {
+    "lastTouchedVersion": "2026.3.7",
+    "lastTouchedAt": "2026-03-09T01:56:18.654Z"
+  },
+  "wizard": {
+    "lastRunAt": "2026-03-09T01:56:18.543Z",
+    "lastRunVersion": "2026.3.7",
+    "lastRunCommand": "onboard",
+    "lastRunMode": "local"
+  },
+  "auth": {
+    "profiles": {
+      "google:default": {
+        "provider": "google",
+        "mode": "api_key"
+      }
+    }
+  },
+  "models": {
+    "mode": "merge",
+    "providers": {
+      "ollama": {
+        "baseUrl": "http://127.0.0.1:11434",
+        "apiKey": "ollama-local",
+        "api": "ollama",
+        "models": [
+          {
+            "id": "gpt-oss:20b",
+            "name": "gpt-oss:20b",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            }
+          }
+        ]
+      },
+      "custom-127-0-0-1-11434": {
+        "baseUrl": "http://127.0.0.1:11434",
+        "apiKey": "ollama-chat",
+        "api": "ollama",
+        "models": [
+          {
+            "id": "gpt-oss:20b",
+            "name": "gpt-oss:20b",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "google/gemini-3-flash-preview"
+      },
+      "models": {
+        "custom-127-0-0-1-11434/gpt-oss:20b": {
+          "alias": "ollama"
+        },
+        "google/gemini-3-flash-preview": {}
+      },
+      "workspace": "C:\\Users\\uizor\\.openclaw\\workspace"
+    }
+  },
+  "tools": {
+    "profile": "coding",
+    "web": {
+      "search": {
+        "enabled": true,
+        "provider": "gemini",
+        "gemini": {
+          "apiKey": "AIzaSyAndvSfjmF0WeoN_LZnsgWEjYivWRlYoLA"
+        }
+      }
+    }
+  },
+  "commands": {
+    "native": "auto",
+    "nativeSkills": "auto",
+    "restart": true,
+    "ownerDisplay": "raw"
+  },
+  "session": {
+    "dmScope": "per-channel-peer"
+  },
+  "channels": {
+    "telegram": {
+      "enabled": true,
+      "dmPolicy": "pairing",
+      "botToken": "8528720445:AAFNARdK0dti2woheX-77v_r5ZBXLLfVcS0",
+      "groupPolicy": "allowlist",
+      "streaming": "off"
+    },
+    "feishu": {
+      "enabled": true,
+      "appId": "cli_a92644589c389cb0",
+      "appSecret": "h1oF8RZ1G9TTAn0I437uDd68BXRVwmgm",
+      "domain": "feishu",
+      "dmPolicy": "pairing",
+      "groupPolicy": "open"
+    }
+  },
+  "gateway": {
+    "port": 18789,
+    "mode": "local",
+    "bind": "loopback",
+    "auth": {
+      "mode": "token",
+      "token": "ollama"
+    },
+    "tailscale": {
+      "mode": "off",
+      "resetOnExit": false
+    }
+  },
+  "skills": {
+    "entries": {
+      "nano-banana-pro": {
+        "apiKey": "AIzaSyAndvSfjmF0WeoN_LZnsgWEjYivWRlYoLA"
+      }
+    }
+  },
+  "plugins": {
+    "allow": [
+      "feishu",
+      "openclaw-web-search",
+      "telegram",
+      "claw-guard" #
+    ],
+    "load": {
+      "paths": [
+        "D:/_Work/Safe/Claw_Guard" #
+      ]
+    },
+    "entries": {
+      "claw-guard": { #
+        "enabled": true,
+        "config": {
+          "enabled": true,
+          "mode": "enforce",
+          "intercept": {
+            "installOperations": true
+          }
+        }
+      },
+      "openclaw-web-search": {
+        "enabled": true
+      },
+      "telegram": {
+        "enabled": true
+      },
+      "feishu": {
+        "enabled": true
+      }
+    }
+  }
+}

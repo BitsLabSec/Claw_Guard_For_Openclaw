@@ -1,0 +1,71 @@
+export type OpenClawPluginLogger = {
+  info: (message: string) => void;
+  warn: (message: string) => void;
+  error: (message: string) => void;
+  debug?: (message: string) => void;
+};
+
+export type OpenClawPluginCommandDefinition = {
+  name: string;
+  description: string;
+  acceptsArgs?: boolean;
+  requireAuth?: boolean;
+  handler: (ctx: unknown) => unknown | Promise<unknown>;
+};
+
+export type OpenClawRuntimeModelAuth = {
+  provider: string;
+  model?: string;
+  apiKey?: string;
+  source?: string;
+};
+
+export type OpenClawPluginRuntime = {
+  config?: {
+    loadConfig?: () => Promise<unknown>;
+    writeConfigFile?: (cfg: unknown) => Promise<void>;
+  };
+  state?: {
+    resolveStateDir?: (opts?: { ensure?: boolean }) => Promise<string>;
+  };
+  modelAuth?: {
+    resolveApiKeyForProvider?: (params: {
+      provider: string;
+      cfg?: unknown;
+    }) => Promise<OpenClawRuntimeModelAuth>;
+  };
+  subagent?: {
+    run?: (params: {
+      sessionKey: string;
+      message: string;
+      extraSystemPrompt?: string;
+      lane?: string;
+      deliver?: boolean;
+      idempotencyKey?: string;
+    }) => Promise<{ runId: string }>;
+    waitForRun?: (params: {
+      runId: string;
+      timeoutMs?: number;
+    }) => Promise<{ status: "ok" | "error" | "timeout"; error?: string }>;
+  };
+};
+
+export type OpenClawPluginApi = {
+  pluginConfig?: Record<string, unknown>;
+  logger: OpenClawPluginLogger;
+  registerCommand?: (command: OpenClawPluginCommandDefinition) => void;
+  on?: (hookName: string, handler: (event: unknown, ctx: unknown) => unknown, opts?: unknown) => void;
+  resolvePath?: (input: string) => string;
+  runtime?: OpenClawPluginRuntime;
+  config?: unknown;
+  id?: string;
+  name?: string;
+};
+
+export type OpenClawPluginDefinition = {
+  id: string;
+  name?: string;
+  description?: string;
+  version?: string;
+  register: (api: OpenClawPluginApi) => void | Promise<void>;
+};
