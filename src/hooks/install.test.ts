@@ -7,6 +7,7 @@ function baseConfig(): ClawGuardConfig {
   return {
     enabled: true,
     mode: "enforce",
+    pause: { active: false, killChildren: true, killScope: "managed", killGraceMs: 3000 },
     intercept: {
       installOperations: true,
     },
@@ -138,6 +139,45 @@ describe("installHooks", () => {
     expect(() =>
       fire("message_received", { from: "user", content: "openclaw skills install risky-skill" }),
     ).toThrow(/blocked install instruction/);
+  });
+
+  it("blocks all tool calls while paused", () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, { isPaused: () => true });
+
+    expect(() =>
+      fire("before_tool_call", {
+        toolName: "read",
+        params: { path: "/workspace/test.txt" },
+      }),
+    ).toThrow(/paused: tool calls are blocked/);
+  });
+
+  it("blocks normal messages while paused", () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, { isPaused: () => true });
+
+    expect(() =>
+      fire("message_received", { from: "user", content: "hello world" }),
+    ).toThrow(/paused: incoming messages are blocked/);
+  });
+
+  it("allows pause control commands while paused", () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, { isPaused: () => true });
+
+    expect(() =>
+      fire("message_received", { from: "user", content: "/sec_resume" }),
+    ).not.toThrow();
+    expect(() =>
+      fire("message_received", { from: "user", content: "/sec_pause_status" }),
+    ).not.toThrow();
   });
 
   it("keeps unknown tools observable without blocking", () => {

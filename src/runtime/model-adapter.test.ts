@@ -7,6 +7,7 @@ function baseConfig(): ClawGuardConfig {
   return {
     enabled: true,
     mode: "enforce",
+    pause: { active: false, killChildren: true, killScope: "managed", killGraceMs: 3000 },
     intercept: { installOperations: true },
     log: {},
     openclaw: {},
@@ -55,4 +56,3 @@ describe("createGuardModelAdapter", () => {
     expect(waitForRun).toHaveBeenCalledTimes(1);
   });
 });
-

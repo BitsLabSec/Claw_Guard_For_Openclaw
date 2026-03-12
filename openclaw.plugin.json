@@ -9,6 +9,20 @@
     "properties": {
       "enabled": { "type": "boolean", "default": true },
       "mode": { "type": "string", "enum": ["enforce", "audit"], "default": "enforce" },
+      "pause": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "active": { "type": "boolean", "default": false },
+          "killChildren": { "type": "boolean", "default": true },
+          "killScope": {
+            "type": "string",
+            "enum": ["managed", "descendants"],
+            "default": "managed"
+          },
+          "killGraceMs": { "type": "number", "default": 3000, "minimum": 0, "maximum": 60000 }
+        }
+      },
       "intercept": {
         "type": "object",
         "additionalProperties": false,
@@ -75,6 +89,10 @@
   "uiHints": {
     "enabled": { "label": "Enabled" },
     "mode": { "label": "Mode", "help": "enforce blocks red decisions; audit never blocks." },
+    "pause.active": { "label": "Pause Active", "advanced": true },
+    "pause.killChildren": { "label": "Pause Kill Children", "advanced": true },
+    "pause.killScope": { "label": "Pause Kill Scope", "advanced": true },
+    "pause.killGraceMs": { "label": "Pause Kill Grace Ms", "advanced": true },
     "intercept.installOperations": { "label": "Block Install Actions" },
     "log.path": { "label": "Audit Log Path", "advanced": true },
     "openclaw.configPath": { "label": "OpenClaw Config Path", "advanced": true },

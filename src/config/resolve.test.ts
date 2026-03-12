@@ -7,6 +7,10 @@ describe("resolveClawGuardConfig", () => {
 
     expect(cfg.enabled).toBe(true);
     expect(cfg.mode).toBe("enforce");
+    expect(cfg.pause.active).toBe(false);
+    expect(cfg.pause.killChildren).toBe(true);
+    expect(cfg.pause.killScope).toBe("managed");
+    expect(cfg.pause.killGraceMs).toBe(3000);
     expect(cfg.intercept.installOperations).toBe(true);
     expect(cfg.model.provider).toBeUndefined();
     expect(cfg.intel.uploadEnabled).toBe(false);
@@ -16,6 +20,7 @@ describe("resolveClawGuardConfig", () => {
 
   it("normalizes string arrays and ignores invalid values", () => {
     const cfg = resolveClawGuardConfig({
+      pause: { active: true, killChildren: false, killScope: "descendants", killGraceMs: 7777 },
       rules: {
         allow: {
           commands: ["  npm run build ", 123, "", "node"],
@@ -25,6 +30,10 @@ describe("resolveClawGuardConfig", () => {
       },
     });
 
+    expect(cfg.pause.active).toBe(true);
+    expect(cfg.pause.killChildren).toBe(false);
+    expect(cfg.pause.killScope).toBe("descendants");
+    expect(cfg.pause.killGraceMs).toBe(7777);
     expect(cfg.rules.allow.commands).toEqual(["npm run build", "node"]);
     expect(cfg.rules.allow.paths).toEqual(["/tmp/a"]);
     expect(cfg.rules.allow.urls).toEqual(["https://a.example"]);

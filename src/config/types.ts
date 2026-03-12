@@ -1,4 +1,5 @@
 export type ClawGuardMode = "enforce" | "audit";
+export type PauseKillScope = "managed" | "descendants";
 
 export type ClawGuardRuleList = {
   commands: string[];
@@ -9,6 +10,12 @@ export type ClawGuardRuleList = {
 export type ClawGuardConfig = {
   enabled: boolean;
   mode: ClawGuardMode;
+  pause: {
+    active: boolean;
+    killChildren: boolean;
+    killScope: PauseKillScope;
+    killGraceMs: number;
+  };
   intercept: {
     installOperations: boolean;
   };

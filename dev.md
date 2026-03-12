@@ -24,6 +24,7 @@
 - OpenClaw 运行时适配：
   - 模型调用：`src/runtime/model-adapter.ts`
   - 配置/日志读写：`src/runtime/openclaw-files.ts`
+- 紧急暂停控制器：`src/pause/controller.ts`
 - 公网暴露扫描骨架：`src/exposure/basic-scanner.ts`
 - 命令面：`src/commands/help-sec.ts` + `src/index.ts` 中命令注册
 
@@ -54,9 +55,15 @@
 2. `message_received`
    - 作用：在收到用户消息时进行前置文本拦截
    - 当前行为：对安装类指令进行阻断（如 `openclaw plugins install ...`）
+   - 紧急暂停态行为：默认阻断全部消息，仅放行控制命令（`/sec_resume`、`/sec_pause_status`、`/help_sec`）
    - 主要代码：
      - 消息提取：`readMessageBody(...)` in `src/hooks/install.ts`
      - 安装识别：`isInstallOperation(...)` in `src/hooks/install.ts`
+
+3. 紧急暂停拦截（`pause.active=true` 或运行时 `paused=true`）
+   - `before_tool_call`：统一阻断所有工具调用
+   - `message_received`：统一阻断普通消息，仅保留恢复/状态控制命令
+   - 目标：在网关重启前立即止血
 
 ### 3.2 Hook 触发可视化
 
@@ -104,11 +111,35 @@
 - `/sec_model_probe <text>`：模型探针
 - `/sec_log_tail [maxChars]`：读取日志尾部
 - `/sec_exposure_scan`：公网暴露检测骨架扫描
+- `/sec_pause`：紧急暂停（关闭 channels + cron，写入快照，并触发硬中断）
+- `/sec_resume`：按快照恢复暂停前状态并触发重启
+- `/sec_pause_status`：查看暂停状态、快照状态、最近动作
 - `/sec_config_get`：读取当前 OpenClaw 配置
 - `/sec_config_write`：回写当前配置
 - `/sec_hook_events [count]`：查看最近 Hook 触发事件
 
 命令注册位置：`src/index.ts`。
+
+### 5.1 紧急暂停/恢复机制（硬中断优先）
+
+- 持久化状态：插件配置 `pause.active`
+- 子进程止血策略（默认开启）：
+  - `pause.killChildren=true`
+  - `pause.killScope=managed|descendants`（默认 `managed`）
+  - `pause.killGraceMs=3000`（先 `SIGTERM`，宽限后 `SIGKILL`）
+- 内存态：运行时 `paused`（命令触发后立即生效）
+- 快照文件：`state/claw-guard/pause-snapshot.json`
+  - 保存 `cron.enabled` 原值
+  - 保存每个 `channels.<key>.enabled` 的原值与是否原本存在
+- `/sec_pause`：
+  - 写快照 + 写配置（`pause.active=true`、`channels.*.enabled=false`、`cron.enabled=false`）
+  - 先按 `pause.kill*` 策略终止当前网关子进程，再发重启/停机信号
+  - 触发中断：优先 `SIGUSR1`；若 `commands.restart=false` 则降级 `SIGTERM`
+- `/sec_resume`：
+  - 快照缺失/损坏直接失败（不猜测恢复值）
+  - 按快照恢复开关，清理快照，触发 `SIGUSR1`
+
+### 5.2 卸载命令二次确认
 
 说明：`/uninstall` 需要二次确认。首次调用会返回一个 60 秒有效的确认码，只有执行 `/uninstall confirm <token>` 才会真正启动卸载。卸载任务会交给独立后台进程执行，再返回日志路径，避免命令所在的网关进程在卸载过程中被提前停掉。实现使用跨平台 Node runner，支持 Windows / macOS / Linux。默认流程是官方 `openclaw uninstall --all --yes --non-interactive`，成功后继续尝试通过包管理器删除 CLI。
 
@@ -298,6 +329,8 @@ npm run typecheck
 - `src/runtime/openclaw-files.test.ts`
 - `src/exposure/basic-scanner.test.ts`
 - `src/config/resolve.test.ts`
+- `src/pause/controller.test.ts`
+- `src/index.test.ts`
 
 ## 10. 接手建议（执行顺序）
 
