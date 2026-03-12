@@ -6,6 +6,8 @@ import type { ClawGuardConfig } from "../config/types.js";
 import { evaluateEvent } from "../guard/engine.js";
 import { readToolEventWithMetadata } from "./tool-metadata.js";
 
+const PAUSE_ALLOWED_COMMANDS = new Set(["/sec_resume", "/sec_pause_status", "/help_sec"]);
+
 export type HookSignal = {
   hook: "before_tool_call" | "message_received";
   status: "seen" | "blocked" | "warned";
@@ -14,6 +16,8 @@ export type HookSignal = {
 
 export type InstallHooksOptions = {
   onSignal?: (signal: HookSignal) => void;
+  isPaused?: () => boolean;
+  isPauseControlMessage?: (message: string) => boolean;
 };
 
 function isInstallOperation(command: string): boolean {
@@ -37,12 +41,41 @@ function readMessageBody(event: PluginHookMessageReceivedEvent): string {
   return event.content;
 }
 
+function readLeadingCommand(message: string): string | null {
+  const trimmed = message.trim();
+  if (!trimmed.startsWith("/")) {
+    return null;
+  }
+  const [command = ""] = trimmed.split(/\s+/, 1);
+  if (!command) {
+    return null;
+  }
+  return command.toLowerCase();
+}
+
+function defaultPauseControlMessage(message: string): boolean {
+  const command = readLeadingCommand(message);
+  if (!command) {
+    return false;
+  }
+  return PAUSE_ALLOWED_COMMANDS.has(command);
+}
+
 export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts: InstallHooksOptions = {}): void {
   if (!api.on) {
     return;
   }
 
   api.on("before_tool_call", (event) => {
+    if (opts.isPaused?.()) {
+      opts.onSignal?.({
+        hook: "before_tool_call",
+        status: "blocked",
+        detail: `paused: ${event.toolName}`,
+      });
+      throw new Error("claw-guard paused: tool calls are blocked");
+    }
+
     const guardEvent = readToolEventWithMetadata(event);
     if (!guardEvent) {
       // Signal unrecognised tool calls with just the tool name for visibility
@@ -91,15 +124,28 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
   });
 
   api.on("message_received", (event) => {
-    if (!cfg.intercept.installOperations) {
-      return;
-    }
-    const body = readMessageBody(event); // event.content directly
+    const body = readMessageBody(event);
     if (!body) {
       return;
     }
-    // Show first 120 chars of the message as context
+
     const snippet = body.length > 120 ? body.slice(0, 120) + "..." : body;
+
+    if (opts.isPaused?.()) {
+      const isControlMessage =
+        opts.isPauseControlMessage?.(body) ?? defaultPauseControlMessage(body);
+      if (isControlMessage) {
+        opts.onSignal?.({ hook: "message_received", status: "seen", detail: `pause_control: ${snippet}` });
+        return;
+      }
+      opts.onSignal?.({ hook: "message_received", status: "blocked", detail: `paused: ${snippet}` });
+      throw new Error("claw-guard paused: incoming messages are blocked");
+    }
+
+    if (!cfg.intercept.installOperations) {
+      return;
+    }
+
     opts.onSignal?.({ hook: "message_received", status: "seen", detail: snippet });
     // TODO(message-guard): 增加下载/社工类语义识别，覆盖"下载 skill.md"这类弱提示文本
     if (isInstallOperation(body)) {

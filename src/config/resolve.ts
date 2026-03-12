@@ -1,4 +1,9 @@
-import type { ClawGuardConfig, ClawGuardMode, ClawGuardRuleList } from "./types.js";
+import type {
+  ClawGuardConfig,
+  ClawGuardMode,
+  ClawGuardRuleList,
+  PauseKillScope,
+} from "./types.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -29,12 +34,27 @@ function resolveMode(value: unknown): ClawGuardMode {
   return "enforce";
 }
 
+function resolvePauseKillScope(value: unknown): PauseKillScope {
+  if (value === "managed" || value === "descendants") {
+    return value;
+  }
+  return "managed";
+}
+
+function resolvePauseKillGraceMs(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return 3000;
+  }
+  return Math.max(0, Math.min(60000, Math.floor(value)));
+}
+
 export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
   const raw = isRecord(value) ? value : {};
 
   const enabled = typeof raw.enabled === "boolean" ? raw.enabled : true;
   const mode = resolveMode(raw.mode);
 
+  const pause = isRecord(raw.pause) ? raw.pause : {};
   const log = isRecord(raw.log) ? raw.log : {};
   const intercept = isRecord(raw.intercept) ? raw.intercept : {};
   const openclaw = isRecord(raw.openclaw) ? raw.openclaw : {};
@@ -45,6 +65,12 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
   return {
     enabled,
     mode,
+    pause: {
+      active: typeof pause.active === "boolean" ? pause.active : false,
+      killChildren: typeof pause.killChildren === "boolean" ? pause.killChildren : true,
+      killScope: resolvePauseKillScope(pause.killScope),
+      killGraceMs: resolvePauseKillGraceMs(pause.killGraceMs),
+    },
     intercept: {
       installOperations:
         typeof intercept.installOperations === "boolean" ? intercept.installOperations : true,
