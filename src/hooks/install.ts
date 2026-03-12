@@ -1,4 +1,8 @@
 import type { OpenClawPluginApi } from "../openclaw.js";
+import type {
+  PluginHookBeforeToolCallEvent,
+  PluginHookMessageReceivedEvent,
+} from "../types/openclaw-events.js";
 import type { ClawGuardConfig } from "../config/types.js";
 import { evaluateEvent } from "../guard/engine.js";
 import type { GuardEvent } from "../guard/types.js";
@@ -13,21 +17,10 @@ export type InstallHooksOptions = {
   onSignal?: (signal: HookSignal) => void;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
+/** Map a typed before_tool_call event to an internal GuardEvent (or null if not a recognised operation). */
+function readToolEvent(event: PluginHookBeforeToolCallEvent): GuardEvent | null {
+  const { toolName: name, params } = event;
 
-function readToolEvent(event: unknown): GuardEvent | null {
-  // TODO(hook-adapter): 改为基于 OpenClaw 官方工具元数据的稳定映射，减少 name 启发式判断
-  if (!isRecord(event)) {
-    return null;
-  }
-  const name = typeof event.toolName === "string" ? event.toolName : "";
-  const params = isRecord(event.params) ? event.params : {};
-  if (!name) {
-    return null;
-  }
-  
   if (name === "exec" || name === "shell" || name === "command") {
     const command = typeof params.command === "string" ? params.command : "";
     if (command) {
@@ -66,23 +59,9 @@ function isInstallOperation(command: string): boolean {
   return blockedPatterns.some((pattern) => pattern.test(c));
 }
 
-function readMessageBody(event: unknown): string {
-  if (!isRecord(event)) {
-    return "";
-  }
-  if (typeof event.content === "string") {
-    return event.content;
-  }
-  if (typeof event.body === "string") {
-    return event.body;
-  }
-  if (typeof event.commandBody === "string") {
-    return event.commandBody;
-  }
-  if (isRecord(event.message) && typeof event.message.body === "string") {
-    return event.message.body;
-  }
-  return "";
+/** Extract the text content from a typed message_received event. */
+function readMessageBody(event: PluginHookMessageReceivedEvent): string {
+  return event.content;
 }
 
 export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts: InstallHooksOptions = {}): void {
@@ -92,23 +71,22 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
 
   api.on("before_tool_call", (event) => {
     const guardEvent = readToolEvent(event);
-    const rawToolName = isRecord(event) && typeof event.toolName === "string" ? event.toolName : "unknown_tool";
     if (!guardEvent) {
-      // Signal unknown tool calls so they appear in the event list
-      opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: `tool:${rawToolName}` });
+      // Signal unrecognised tool calls with just the tool name for visibility
+      opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: `tool:${event.toolName}` });
       return;
     }
 
     // Build a rich detail string: "<toolName> <primary_value>"
     let richDetail: string;
     if (guardEvent.kind === "command") {
-      richDetail = `${rawToolName}: ${guardEvent.command}${guardEvent.args ? " " + guardEvent.args : ""}`;
+      richDetail = `${event.toolName}: ${guardEvent.command}${guardEvent.args ? " " + guardEvent.args : ""}`;
     } else if (guardEvent.kind === "file") {
-      richDetail = `${rawToolName}(${guardEvent.action}): ${guardEvent.path}`;
+      richDetail = `${event.toolName}(${guardEvent.action}): ${guardEvent.path}`;
     } else if (guardEvent.kind === "url") {
-      richDetail = `${rawToolName}: ${guardEvent.url}`;
+      richDetail = `${event.toolName}: ${guardEvent.url}`;
     } else {
-      richDetail = rawToolName;
+      richDetail = event.toolName;
     }
 
     opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: richDetail });
@@ -143,7 +121,7 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
     if (!cfg.intercept.installOperations) {
       return;
     }
-    const body = readMessageBody(event);
+    const body = readMessageBody(event); // event.content directly
     if (!body) {
       return;
     }

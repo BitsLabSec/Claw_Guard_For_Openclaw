@@ -1,3 +1,16 @@
+import type {
+  PluginHookBeforeToolCallEvent,
+  PluginHookMessageReceivedEvent,
+  PluginHookToolContext,
+} from "./types/openclaw-events.js";
+
+// Re-export so callers only need to import from one place.
+export type {
+  PluginHookBeforeToolCallEvent,
+  PluginHookMessageReceivedEvent,
+  PluginHookToolContext,
+};
+
 export type OpenClawPluginLogger = {
   info: (message: string) => void;
   warn: (message: string) => void;
@@ -50,11 +63,27 @@ export type OpenClawPluginRuntime = {
   };
 };
 
+/** Typed overloads for api.on() - each hook name maps to its concrete event type. */
+export type OpenClawPluginOnFn = {
+  (
+    hookName: "before_tool_call",
+    handler: (event: PluginHookBeforeToolCallEvent, ctx: PluginHookToolContext) => unknown,
+    opts?: unknown,
+  ): void;
+  (
+    hookName: "message_received",
+    handler: (event: PluginHookMessageReceivedEvent, ctx: unknown) => unknown,
+    opts?: unknown,
+  ): void;
+  // Generic fallback for all other hook names
+  (hookName: string, handler: (event: unknown, ctx: unknown) => unknown, opts?: unknown): void;
+};
+
 export type OpenClawPluginApi = {
   pluginConfig?: Record<string, unknown>;
   logger: OpenClawPluginLogger;
   registerCommand?: (command: OpenClawPluginCommandDefinition) => void;
-  on?: (hookName: string, handler: (event: unknown, ctx: unknown) => unknown, opts?: unknown) => void;
+  on?: OpenClawPluginOnFn;
   resolvePath?: (input: string) => string;
   runtime?: OpenClawPluginRuntime;
   config?: unknown;

@@ -21,27 +21,43 @@ function baseConfig(): ClawGuardConfig {
   };
 }
 
+/**
+ * Build a minimal mock OpenClawPluginApi that captures registered hook handlers
+ * by name, then exposes them via `fire()` for test assertions.
+ *
+ * Using `as OpenClawPluginApi` lets us bypass the overload signature strictness
+ * inside the mock so that tests remain clear and readable.
+ */
+function makeMockApi() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handlers = new Map<string, (event: any, ctx: any) => unknown>();
+  const warn = vi.fn();
+  const api = {
+    logger: { info: vi.fn(), warn, error: vi.fn() },
+    on: (hookName: string, handler: (event: unknown, ctx: unknown) => unknown) => {
+      handlers.set(hookName, handler);
+    },
+  } as OpenClawPluginApi;
+
+  function fire(hookName: string, event: unknown, ctx: unknown = {}) {
+    const h = handlers.get(hookName);
+    if (!h) throw new Error(`No handler registered for "${hookName}"`);
+    return h(event, ctx);
+  }
+
+  return { api, fire, warn };
+}
+
 describe("installHooks", () => {
   it("throws in enforce mode on denied command", () => {
     const cfg = baseConfig();
     cfg.rules.deny.commands = ["danger"];
-    const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
-    const api: OpenClawPluginApi = {
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      on: (hookName, handler) => {
-        handlers.set(hookName, handler);
-      },
-    };
+    const { api, fire } = makeMockApi();
 
     installHooks(api, cfg);
 
-    const handler = handlers.get("before_tool_call");
-    expect(handler).toBeTypeOf("function");
     expect(() =>
-      handler?.(
-        { toolName: "command", params: { command: "danger" } },
-        {},
-      ),
+      fire("before_tool_call", { toolName: "command", params: { command: "danger" } }),
     ).toThrow(/claw-guard blocked/);
   });
 
@@ -49,58 +65,37 @@ describe("installHooks", () => {
     const cfg = baseConfig();
     cfg.mode = "audit";
     cfg.rules.deny.commands = ["danger"];
-    const warn = vi.fn();
-    const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
-    const api: OpenClawPluginApi = {
-      logger: { info: vi.fn(), warn, error: vi.fn() },
-      on: (hookName, handler) => {
-        handlers.set(hookName, handler);
-      },
-    };
+    const { api, fire, warn } = makeMockApi();
 
     installHooks(api, cfg);
 
-    const handler = handlers.get("before_tool_call");
-    handler?.({ toolName: "command", params: { command: "danger" } }, {});
+    fire("before_tool_call", { toolName: "command", params: { command: "danger" } });
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("blocks install operation regardless of allowlist", () => {
     const cfg = baseConfig();
     cfg.rules.allow.commands = ["openclaw plugins install @safe/pkg"];
-    const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
-    const api: OpenClawPluginApi = {
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      on: (hookName, handler) => {
-        handlers.set(hookName, handler);
-      },
-    };
+    const { api, fire } = makeMockApi();
+
     installHooks(api, cfg);
-    const handler = handlers.get("before_tool_call");
+
     expect(() =>
-      handler?.(
-        {
-          toolName: "command",
-          params: { command: "openclaw plugins install @safe/pkg" },
-        },
-        {},
-      ),
+      fire("before_tool_call", {
+        toolName: "command",
+        params: { command: "openclaw plugins install @safe/pkg" },
+      }),
     ).toThrow(/supply-chain install operation/);
   });
 
   it("blocks install instruction in incoming message", () => {
     const cfg = baseConfig();
-    const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
-    const api: OpenClawPluginApi = {
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      on: (hookName, handler) => {
-        handlers.set(hookName, handler);
-      },
-    };
+    const { api, fire } = makeMockApi();
+
     installHooks(api, cfg);
-    const handler = handlers.get("message_received");
-    expect(() => handler?.({ content: "openclaw skills install risky-skill" }, {})).toThrow(
-      /blocked install instruction/,
-    );
+
+    expect(() =>
+      fire("message_received", { from: "user", content: "openclaw skills install risky-skill" }),
+    ).toThrow(/blocked install instruction/);
   });
 });
