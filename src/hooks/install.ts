@@ -1,11 +1,10 @@
 import type { OpenClawPluginApi } from "../openclaw.js";
 import type {
-  PluginHookBeforeToolCallEvent,
   PluginHookMessageReceivedEvent,
 } from "../types/openclaw-events.js";
 import type { ClawGuardConfig } from "../config/types.js";
 import { evaluateEvent } from "../guard/engine.js";
-import type { GuardEvent } from "../guard/types.js";
+import { readToolEventWithMetadata } from "./tool-metadata.js";
 
 export type HookSignal = {
   hook: "before_tool_call" | "message_received";
@@ -16,32 +15,6 @@ export type HookSignal = {
 export type InstallHooksOptions = {
   onSignal?: (signal: HookSignal) => void;
 };
-
-/** Map a typed before_tool_call event to an internal GuardEvent (or null if not a recognised operation). */
-function readToolEvent(event: PluginHookBeforeToolCallEvent): GuardEvent | null {
-  const { toolName: name, params } = event;
-
-  if (name === "exec" || name === "shell" || name === "command") {
-    const command = typeof params.command === "string" ? params.command : "";
-    if (command) {
-      return { kind: "command", command, args: typeof params.args === "string" ? params.args : undefined };
-    }
-  }
-  if (name === "read_file" || name === "write_file" || name === "delete_file") {
-    const p = typeof params.path === "string" ? params.path : "";
-    if (p) {
-      const action = name === "read_file" ? "read" : name === "write_file" ? "write" : "delete";
-      return { kind: "file", action, path: p };
-    }
-  }
-  if (name === "web_fetch" || name === "browse" || name === "http") {
-    const url = typeof params.url === "string" ? params.url : "";
-    if (url) {
-      return { kind: "url", url };
-    }
-  }
-  return null;
-}
 
 function isInstallOperation(command: string): boolean {
   const c = command.toLowerCase().trim();
@@ -66,11 +39,11 @@ function readMessageBody(event: PluginHookMessageReceivedEvent): string {
 
 export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts: InstallHooksOptions = {}): void {
   if (!api.on) {
-    return; 
+    return;
   }
 
   api.on("before_tool_call", (event) => {
-    const guardEvent = readToolEvent(event);
+    const guardEvent = readToolEventWithMetadata(event);
     if (!guardEvent) {
       // Signal unrecognised tool calls with just the tool name for visibility
       opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: `tool:${event.toolName}` });
