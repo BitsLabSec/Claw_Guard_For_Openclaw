@@ -32,7 +32,7 @@
 2. `register(api)` 执行：
    - 解析插件配置
    - 初始化模型适配器、文件访问适配器、暴露扫描器
-   - 注册命令（`/help_sec`、`/sec_hook_events` 等）
+   - 注册命令（`/help_sec`、`/uninstall`、`/sec_hook_events` 等）
    - 安装 Hook（`installHooks`）
    - 写入插件加载审计事件
 
@@ -98,6 +98,7 @@
 ## 5. 命令面（运行期运维与验证）
 
 - `/help_sec`：查看总览与可用命令
+- `/uninstall`：后台执行官方 OpenClaw 卸载，并默认尝试删除 CLI
 - `/sec_runtime_status`：查看 runtime 适配状态
 - `/sec_model_probe <text>`：模型探针
 - `/sec_log_tail [maxChars]`：读取日志尾部
@@ -107,6 +108,8 @@
 - `/sec_hook_events [count]`：查看最近 Hook 触发事件
 
 命令注册位置：`src/index.ts`。
+
+说明：`/uninstall` 会先把卸载任务交给独立后台进程执行，再返回日志路径，避免命令所在的网关进程在卸载过程中被提前停掉。实现使用跨平台 Node runner，支持 Windows / macOS / Linux。默认流程是官方 `openclaw uninstall --all --yes --non-interactive`，成功后继续尝试通过包管理器删除 CLI。
 
 ## 6. TODO 清单（面向后续实现同事）
 
