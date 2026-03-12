@@ -11,6 +11,76 @@ export type OpenClawUninstallLaunchResult = {
   logPath?: string;
 };
 
+type PendingUninstallConfirmation = {
+  token: string;
+  expiresAt: number;
+};
+
+const UNINSTALL_CONFIRM_TTL_MS = 60_000;
+let pendingUninstallConfirmation: PendingUninstallConfirmation | null = null;
+
+function createUninstallConfirmToken(): string {
+  return Math.random().toString(36).slice(2, 8).toUpperCase();
+}
+
+function formatUninstallConfirmMessage(token: string): string {
+  return [
+    "危险操作：这会卸载 OpenClaw，并默认尝试删除 CLI。",
+    "如需继续，请在 60 秒内执行：",
+    `/uninstall confirm ${token}`,
+  ].join("\n");
+}
+
+export function authorizeUninstallRequest(
+  rawArgs: string,
+  now: number = Date.now(),
+): { allowed: boolean; message: string } {
+  const args = rawArgs.trim();
+
+  if (!args) {
+    const token = createUninstallConfirmToken();
+    pendingUninstallConfirmation = {
+      token,
+      expiresAt: now + UNINSTALL_CONFIRM_TTL_MS,
+    };
+
+    return {
+      allowed: false,
+      message: formatUninstallConfirmMessage(token),
+    };
+  }
+
+  const match = /^confirm\s+(\S+)$/i.exec(args);
+  if (!match) {
+    return {
+      allowed: false,
+      message: "确认参数无效。请先执行 /uninstall 获取确认码。",
+    };
+  }
+
+  if (!pendingUninstallConfirmation || now > pendingUninstallConfirmation.expiresAt) {
+    pendingUninstallConfirmation = null;
+    return {
+      allowed: false,
+      message: "确认码已过期。请重新执行 /uninstall 获取新的确认码。",
+    };
+  }
+
+  if (match[1] !== pendingUninstallConfirmation.token) {
+    return {
+      allowed: false,
+      message: "确认码错误。请使用最近一次 /uninstall 返回的确认码。",
+    };
+  }
+
+  pendingUninstallConfirmation = null;
+  return { allowed: true, message: "" };
+}
+
+export function resetUninstallConfirmationState(): void {
+  pendingUninstallConfirmation = null;
+}
+
 function splitPathValue(value: string | undefined): string[] {
   if (!value) {
     return [];
