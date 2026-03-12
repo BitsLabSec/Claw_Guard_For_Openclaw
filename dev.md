@@ -17,6 +17,7 @@
 
 - 插件入口编排：`src/index.ts`
 - Hook 接入与拦截：`src/hooks/install.ts`
+- 工具元数据映射：`src/hooks/tool-metadata.ts`
 - 策略判定引擎：`src/guard/engine.ts`
 - 配置解析：`src/config/resolve.ts`、`src/config/types.ts`
 - 审计落盘：`src/audit/file-writer.ts`
@@ -43,11 +44,11 @@
 1. `before_tool_call`
    - 作用：在工具调用前统一拦截命令/文件/URL 行为
    - 当前识别类型：
-     - 命令类：`exec/shell/command`
-     - 文件类：`read_file/write_file/delete_file`
-     - URL 类：`web_fetch/browse/http`
+     - 命令类：`exec`（兼容别名 `bash/shell/command`）
+     - 文件类：`read/write/edit`（兼容 legacy `read_file/write_file/delete_file`）
+     - URL 类：`web_fetch/browser`（兼容 legacy `browse/http`）
    - 主要代码：
-     - 事件映射：`readToolEvent(...)` in `src/hooks/install.ts`
+     - 事件映射：`readToolEventWithMetadata(...)` in `src/hooks/tool-metadata.ts`
      - 规则判定：`evaluateEvent(...)` in `src/guard/engine.ts`
 
 2. `message_received`
@@ -116,8 +117,9 @@
 以下 TODO 已在代码中标注，接手同事可按标注直接实现：
 
 1. Hook 适配层稳定化
-   - TODO：改为基于 OpenClaw 官方工具元数据映射，降低启发式工具名判断风险
-   - 位置：`src/hooks/install.ts`，`readToolEvent(...)` 附近
+   - 已完成：改为基于 OpenClaw 官方工具名与别名元数据映射（含 legacy 兼容）
+   - 后续 TODO：若 OpenClaw 暴露运行时工具元数据，切换为运行时拉取，减少静态映射维护
+   - 位置：`src/hooks/tool-metadata.ts`
 
 2. 安装策略升级
    - TODO：从硬编码正则升级为可配置策略 DSL（前缀/正则/上下文）

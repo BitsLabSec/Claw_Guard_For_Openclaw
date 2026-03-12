@@ -73,6 +73,33 @@ describe("installHooks", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it("throws in enforce mode on denied path from official read tool", () => {
+    const cfg = baseConfig();
+    cfg.rules.deny.paths = ["/workspace/secret.txt"];
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg);
+
+    expect(() =>
+      fire("before_tool_call", { toolName: "read", params: { path: "/workspace/secret.txt" } }),
+    ).toThrow(/claw-guard blocked/);
+  });
+
+  it("throws in enforce mode on denied url from browser tool", () => {
+    const cfg = baseConfig();
+    cfg.rules.deny.urls = ["https://evil.example"];
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg);
+
+    expect(() =>
+      fire("before_tool_call", {
+        toolName: "browser",
+        params: { action: "open", targetUrl: "https://evil.example" },
+      }),
+    ).toThrow(/claw-guard blocked/);
+  });
+
   it("blocks install operation regardless of allowlist", () => {
     const cfg = baseConfig();
     cfg.rules.allow.commands = ["openclaw plugins install @safe/pkg"];
@@ -88,6 +115,20 @@ describe("installHooks", () => {
     ).toThrow(/supply-chain install operation/);
   });
 
+  it("blocks install operation from bash alias", () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg);
+
+    expect(() =>
+      fire("before_tool_call", {
+        toolName: "Bash",
+        params: { command: "npm install unsafe-package" },
+      }),
+    ).toThrow(/supply-chain install operation/);
+  });
+
   it("blocks install instruction in incoming message", () => {
     const cfg = baseConfig();
     const { api, fire } = makeMockApi();
@@ -97,5 +138,29 @@ describe("installHooks", () => {
     expect(() =>
       fire("message_received", { from: "user", content: "openclaw skills install risky-skill" }),
     ).toThrow(/blocked install instruction/);
+  });
+
+  it("keeps unknown tools observable without blocking", () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+    const signals: Array<{ hook: string; status: string; detail: string }> = [];
+
+    installHooks(api, cfg, {
+      onSignal(signal) {
+        signals.push(signal);
+      },
+    });
+
+    expect(() =>
+      fire("before_tool_call", {
+        toolName: "custom_tool",
+        params: { value: "x" },
+      }),
+    ).not.toThrow();
+    expect(signals).toContainEqual({
+      hook: "before_tool_call",
+      status: "seen",
+      detail: "tool:custom_tool",
+    });
   });
 });
