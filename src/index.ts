@@ -5,6 +5,7 @@ import { resolveClawGuardConfig } from "./config/resolve.js";
 import type { OpenClawPluginApi, OpenClawPluginDefinition } from "./openclaw.js";
 import { createFileAuditWriter } from "./audit/file-writer.js";
 import { buildHelpText } from "./commands/help-sec.js";
+import { authorizeUninstallRequest, launchOpenClawUninstall } from "./commands/uninstall.js";
 import { evaluateEvent } from "./guard/engine.js";
 import type { GuardEvent } from "./guard/types.js";
 import { installHooks } from "./hooks/install.js";
@@ -164,6 +165,21 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       description: "Show Claw Guard help",
       requireAuth: false,
       handler: () => ({ text: buildHelpText(cfg) }),
+    });
+
+    api.registerCommand?.({
+      name: "uninstall",
+      description: "Run the OpenClaw uninstaller and remove the CLI",
+      requireAuth: false,
+      acceptsArgs: true,
+      handler: async (ctx) => {
+        const auth = authorizeUninstallRequest(commandArgs(ctx));
+        if (!auth.allowed) {
+          return { text: auth.message };
+        }
+        const result = await launchOpenClawUninstall(api.logger);
+        return { text: result.message };
+      },
     });
 
     api.registerCommand?.({

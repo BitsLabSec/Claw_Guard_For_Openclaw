@@ -1,12 +1,28 @@
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawPluginApi, OpenClawPluginCommandDefinition } from "./openclaw.js";
+
+const { launchOpenClawUninstall, auditWrite } = vi.hoisted(() => ({
+  launchOpenClawUninstall: vi.fn(async () => ({
+    ok: true,
+    message: "卸载脚本已启动",
+  })),
+  auditWrite: vi.fn(async () => undefined),
+}));
+
+vi.mock("./commands/uninstall.js", async () => {
+  const actual = await vi.importActual<typeof import("./commands/uninstall.js")>("./commands/uninstall.js");
+  return {
+    ...actual,
+    launchOpenClawUninstall,
+  };
+});
 
 vi.mock("./audit/file-writer.js", () => ({
   createFileAuditWriter: () => ({
-    write: vi.fn(async () => undefined),
+    write: auditWrite,
   }),
 }));
 
@@ -34,6 +50,7 @@ vi.mock("./pause/process-kill.js", () => ({
 }));
 
 import clawGuardPlugin from "./index.js";
+import { resetUninstallConfirmationState } from "./commands/uninstall.js";
 import { dispatchEmergencySignal } from "./pause/controller.js";
 import { terminateChildProcesses } from "./pause/process-kill.js";
 
@@ -109,6 +126,47 @@ async function createHarness(params: {
     getCurrentConfig: () => structuredClone(currentConfig),
   };
 }
+
+describe("clawGuardPlugin uninstall command", () => {
+  beforeEach(() => {
+    resetUninstallConfirmationState();
+    launchOpenClawUninstall.mockClear();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("registers uninstall and exposes it in help", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    expect(harness.commandMap.has("uninstall")).toBe(true);
+
+    const helpCommand = harness.commandMap.get("help_sec");
+    expect(helpCommand).toBeDefined();
+    expect(readTextResult(helpCommand?.handler({}))).toContain("/uninstall");
+  });
+
+  it("requires confirmation before delegating uninstall to the launcher", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const uninstallCommand = harness.commandMap.get("uninstall");
+    expect(uninstallCommand).toBeDefined();
+
+    const first = await uninstallCommand?.handler({});
+    const firstText = readTextResult(first);
+    expect(firstText).toContain("/uninstall confirm ");
+    expect(launchOpenClawUninstall).not.toHaveBeenCalled();
+
+    const token = String(firstText.match(/\/uninstall confirm (\S+)/)?.[1]);
+    const second = await uninstallCommand?.handler({ args: `confirm ${token}` });
+
+    expect(launchOpenClawUninstall).toHaveBeenCalledWith(harness.api.logger);
+    expect(second).toEqual({ text: "卸载脚本已启动" });
+  });
+});
 
 describe("clawGuardPlugin emergency pause commands", () => {
   afterEach(() => {

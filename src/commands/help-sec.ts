@@ -11,6 +11,8 @@ export function buildHelpText(cfg: ClawGuardConfig): string {
     "",
     "Commands:",
     "/help_sec",
+    "/uninstall",
+    "/uninstall confirm <token>",
     "/sec_runtime_status",
     "/sec_model_probe <text>",
     "/sec_log_tail [maxChars]",

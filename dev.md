@@ -34,7 +34,7 @@
 2. `register(api)` 执行：
    - 解析插件配置
    - 初始化模型适配器、文件访问适配器、暴露扫描器
-   - 注册命令（`/help_sec`、`/sec_hook_events` 等）
+   - 注册命令（`/help_sec`、`/uninstall`、`/sec_hook_events` 等）
    - 安装 Hook（`installHooks`）
    - 写入插件加载审计事件
 
@@ -106,6 +106,7 @@
 ## 5. 命令面（运行期运维与验证）
 
 - `/help_sec`：查看总览与可用命令
+- `/uninstall`：危险命令，首次调用返回确认码；二次确认后后台执行官方 OpenClaw 卸载，并默认尝试删除 CLI
 - `/sec_runtime_status`：查看 runtime 适配状态
 - `/sec_model_probe <text>`：模型探针
 - `/sec_log_tail [maxChars]`：读取日志尾部
@@ -137,6 +138,10 @@
 - `/sec_resume`：
   - 快照缺失/损坏直接失败（不猜测恢复值）
   - 按快照恢复开关，清理快照，触发 `SIGUSR1`
+
+### 5.2 卸载命令二次确认
+
+说明：`/uninstall` 需要二次确认。首次调用会返回一个 60 秒有效的确认码，只有执行 `/uninstall confirm <token>` 才会真正启动卸载。卸载任务会交给独立后台进程执行，再返回日志路径，避免命令所在的网关进程在卸载过程中被提前停掉。实现使用跨平台 Node runner，支持 Windows / macOS / Linux。默认流程是官方 `openclaw uninstall --all --yes --non-interactive`，成功后继续尝试通过包管理器删除 CLI。
 
 ## 6. TODO 清单（面向后续实现同事）
 
