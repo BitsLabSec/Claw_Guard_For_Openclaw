@@ -16,6 +16,12 @@ export type DashboardMessages = {
   actions: string;
   latestAction: string;
   latestScans: string;
+  summary: string;
+  details: string;
+  status: string;
+  count: string;
+  actionKind: string;
+  timestamp: string;
   waiting: string;
   active: string;
   paused: string;
@@ -56,6 +62,8 @@ export type DashboardMessages = {
   noScanYet: string;
   configScan: string;
   exposureScan: string;
+  ok: string;
+  failed: string;
 };
 
 const enUS: DashboardMessages = {
@@ -75,6 +83,12 @@ const enUS: DashboardMessages = {
   actions: "Actions",
   latestAction: "Latest action result",
   latestScans: "Latest scans",
+  summary: "Summary",
+  details: "Details",
+  status: "Status",
+  count: "Count",
+  actionKind: "Action",
+  timestamp: "Timestamp",
   waiting: "Waiting for data",
   active: "Active",
   paused: "Paused",
@@ -115,6 +129,8 @@ const enUS: DashboardMessages = {
   noScanYet: "No scan result captured yet.",
   configScan: "Config scan",
   exposureScan: "Exposure scan",
+  ok: "OK",
+  failed: "Failed",
 };
 
 const zhCN: DashboardMessages = {
@@ -134,6 +150,12 @@ const zhCN: DashboardMessages = {
   actions: "操作",
   latestAction: "最近操作结果",
   latestScans: "最近扫描结果",
+  summary: "摘要",
+  details: "详情",
+  status: "状态",
+  count: "数量",
+  actionKind: "动作",
+  timestamp: "时间",
   waiting: "等待数据",
   active: "运行中",
   paused: "已暂停",
@@ -174,6 +196,8 @@ const zhCN: DashboardMessages = {
   noScanYet: "还没有记录扫描结果。",
   configScan: "配置扫描",
   exposureScan: "暴露扫描",
+  ok: "成功",
+  failed: "失败",
 };
 
 const catalogs: Record<SupportedLocale, DashboardMessages> = {

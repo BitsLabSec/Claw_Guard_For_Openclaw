@@ -146,6 +146,39 @@ export function renderDashboardHtml(
         border: 1px solid var(--line);
       }
 
+      .stack {
+        display: grid;
+        gap: 12px;
+      }
+
+      .summary-card {
+        padding: 14px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.72);
+      }
+
+      .summary-card h3 {
+        font-size: 1.05rem;
+        margin-bottom: 8px;
+      }
+
+      .summary-card p {
+        color: var(--muted);
+      }
+
+      details {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.58);
+        padding: 12px 14px;
+      }
+
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+
       .eyebrow {
         display: inline-flex;
         align-items: center;
@@ -295,18 +328,36 @@ export function renderDashboardHtml(
         </article>
         <article class="panel">
           <div class="eyebrow">${escapeHtml(messages.latestAction)}</div>
-          <pre id="latest-action-json">null</pre>
+          <div id="latest-action-summary" class="stack">
+            <div class="summary-card"><p>${escapeHtml(messages.noActionYet)}</p></div>
+          </div>
+          <details style="margin-top: 12px;">
+            <summary>${escapeHtml(messages.details)}</summary>
+            <pre id="latest-action-json">null</pre>
+          </details>
         </article>
       </section>
 
       <section class="grid" style="margin-top: 18px;">
         <article class="panel">
           <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.configScan)}</div>
-          <pre id="config-scan-json">${escapeHtml(messages.noScanYet)}</pre>
+          <div id="config-scan-summary" class="stack">
+            <div class="summary-card"><p>${escapeHtml(messages.noScanYet)}</p></div>
+          </div>
+          <details style="margin-top: 12px;">
+            <summary>${escapeHtml(messages.details)}</summary>
+            <pre id="config-scan-json">${escapeHtml(messages.noScanYet)}</pre>
+          </details>
         </article>
         <article class="panel">
           <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.exposureScan)}</div>
-          <pre id="exposure-scan-json">${escapeHtml(messages.noScanYet)}</pre>
+          <div id="exposure-scan-summary" class="stack">
+            <div class="summary-card"><p>${escapeHtml(messages.noScanYet)}</p></div>
+          </div>
+          <details style="margin-top: 12px;">
+            <summary>${escapeHtml(messages.details)}</summary>
+            <pre id="exposure-scan-json">${escapeHtml(messages.noScanYet)}</pre>
+          </details>
         </article>
       </section>
 
@@ -356,6 +407,52 @@ export function renderDashboardHtml(
       function setBadge(target, ok, text) {
         target.className = "badge " + (ok ? "ok" : "warn");
         target.textContent = text;
+      }
+
+      function renderSummaryCards(target, cards) {
+        target.innerHTML = cards.map((card) => {
+          const rows = card.rows.map(([label, value]) =>
+            "<dt>" + label + "</dt><dd>" + String(value) + "</dd>"
+          ).join("");
+          return '<div class="summary-card"><h3>' + card.title + '</h3><dl class="meta">' + rows + '</dl></div>';
+        }).join("");
+      }
+
+      function summarizeLatestAction(action) {
+        if (!action) {
+          return [{ title: messages.summary, rows: [[messages.status, messages.idle]] }];
+        }
+        const result = action.result && typeof action.result === "object" ? action.result : {};
+        const ok = result.ok === false ? messages.failed : messages.ok;
+        return [{
+          title: messages.summary,
+          rows: [
+            [messages.actionKind, action.kind || messages.none],
+            [messages.timestamp, action.at || messages.none],
+            [messages.status, ok],
+          ],
+        }];
+      }
+
+      function summarizeScan(scan, fallbackTitle) {
+        if (!scan || typeof scan !== "object") {
+          return [{ title: fallbackTitle, rows: [[messages.status, messages.noScanYet]] }];
+        }
+        const count = typeof scan.count === "number"
+          ? scan.count
+          : Array.isArray(scan.findings)
+            ? scan.findings.length
+            : typeof scan.summary === "object" && scan.summary && typeof scan.summary.total === "number"
+              ? scan.summary.total
+              : messages.none;
+        const status = typeof scan.ok === "boolean" ? (scan.ok ? messages.ok : messages.failed) : messages.ok;
+        return [{
+          title: fallbackTitle,
+          rows: [
+            [messages.status, status],
+            [messages.count, count],
+          ],
+        }];
       }
 
       async function load() {
@@ -408,12 +505,24 @@ export function renderDashboardHtml(
           document.getElementById("latest-action-json").textContent = data.dashboard.latestAction
             ? JSON.stringify(data.dashboard.latestAction, null, 2)
             : messages.noActionYet;
+          renderSummaryCards(
+            document.getElementById("latest-action-summary"),
+            summarizeLatestAction(data.dashboard.latestAction),
+          );
           document.getElementById("config-scan-json").textContent = data.dashboard.latestScans.config
             ? JSON.stringify(data.dashboard.latestScans.config, null, 2)
             : messages.noScanYet;
+          renderSummaryCards(
+            document.getElementById("config-scan-summary"),
+            summarizeScan(data.dashboard.latestScans.config, messages.configScan),
+          );
           document.getElementById("exposure-scan-json").textContent = data.dashboard.latestScans.exposure
             ? JSON.stringify(data.dashboard.latestScans.exposure, null, 2)
             : messages.noScanYet;
+          renderSummaryCards(
+            document.getElementById("exposure-scan-summary"),
+            summarizeScan(data.dashboard.latestScans.exposure, messages.exposureScan),
+          );
         } catch (err) {
           loading.style.display = "none";
           error.style.display = "block";
