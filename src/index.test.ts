@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   OpenClawPluginApi,
   OpenClawPluginCommandDefinition,
+  OpenClawPluginHttpRouteParams,
   OpenClawPluginService,
   OpenClawPluginServiceContext,
 } from "./openclaw.js";
@@ -120,6 +121,7 @@ async function createHarness(params: {
 }) {
   const commandMap = new Map<string, OpenClawPluginCommandDefinition>();
   const hookMap = new Map<string, HookHandler>();
+  const routeMap = new Map<string, OpenClawPluginHttpRouteParams>();
   const serviceMap = new Map<string, OpenClawPluginService>();
   const stateDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-index-"));
 
@@ -136,6 +138,9 @@ async function createHarness(params: {
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     registerCommand(command) {
       commandMap.set(command.name, command);
+    },
+    registerHttpRoute(route) {
+      routeMap.set(route.path, route);
     },
     registerService(service) {
       serviceMap.set(service.id, service);
@@ -174,6 +179,7 @@ async function createHarness(params: {
     api,
     commandMap,
     hookMap,
+    routeMap,
     serviceMap,
     runHook,
     getCurrentConfig: () => structuredClone(currentConfig),
@@ -201,6 +207,24 @@ async function createHarness(params: {
       };
       await service.stop(ctx);
     },
+  };
+}
+
+function createMockResponse() {
+  let body = "";
+  const headers = new Map<string, string>();
+  return {
+    res: {
+      statusCode: 0,
+      setHeader(name: string, value: string) {
+        headers.set(name.toLowerCase(), value);
+      },
+      end(chunk?: string) {
+        body = chunk ?? "";
+      },
+    },
+    getBody: () => body,
+    getHeader: (name: string) => headers.get(name.toLowerCase()),
   };
 }
 
@@ -268,6 +292,71 @@ describe("clawGuardPlugin uninstall command", () => {
         event: { kind: "command", command: "plugin_loaded" },
       }),
     );
+  });
+
+  it("registers dashboard prototype routes and serves plugin html", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const pageRoute = harness.routeMap.get("/plugins/claw-guard");
+    const statusRoute = harness.routeMap.get("/plugins/claw-guard/api/status");
+
+    expect(pageRoute?.auth).toBe("gateway");
+    expect(statusRoute?.auth).toBe("gateway");
+
+    const response = createMockResponse();
+    const handled = await pageRoute?.handler({ method: "GET", url: "/plugins/claw-guard" }, response.res);
+
+    expect(handled).toBe(true);
+    expect(response.res.statusCode).toBe(200);
+    expect(response.getHeader("content-type")).toContain("text/html");
+    expect(response.getBody()).toContain("Claw Guard dashboard prototype");
+    expect(response.getBody()).toContain("/plugins/claw-guard/api/status");
+  });
+
+  it("serves dashboard status json with runtime state", async () => {
+    readFileMock.mockResolvedValue(
+      [
+        JSON.stringify({
+          ts: "2026-03-14T00:00:00.000Z",
+          hookDecision: { kind: "block_tool", hook: "before_tool_call" },
+        }),
+      ].join("\n"),
+    );
+    const harness = await createHarness({
+      pluginConfig: {
+        enabled: true,
+        mode: "enforce",
+        intercept: { installOperations: true },
+        intel: { uploadEnabled: true, failClosed: false },
+        pause: { active: true },
+      },
+    });
+    clawGuardPlugin.register(harness.api);
+
+    const statusRoute = harness.routeMap.get("/plugins/claw-guard/api/status");
+    const response = createMockResponse();
+    const handled = await statusRoute?.handler(
+      { method: "GET", url: "/plugins/claw-guard/api/status" },
+      response.res,
+    );
+
+    expect(handled).toBe(true);
+    expect(response.res.statusCode).toBe(200);
+    expect(response.getHeader("content-type")).toContain("application/json");
+
+    const payload = JSON.parse(response.getBody()) as {
+      pluginId: string;
+      runtime: { paused: boolean };
+      config: { mode: string };
+      audit: { summary: { blocked: number; total: number } };
+    };
+
+    expect(payload.pluginId).toBe("claw-guard");
+    expect(payload.runtime.paused).toBe(true);
+    expect(payload.config.mode).toBe("enforce");
+    expect(payload.audit.summary.blocked).toBe(1);
+    expect(payload.audit.summary.total).toBe(1);
   });
 
   it("returns structured audit tail and block stats", async () => {

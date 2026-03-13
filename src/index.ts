@@ -31,6 +31,7 @@ import {
 } from "./pause/process-kill.js";
 import { createHttpIntelClient } from "./intel/http-client.js";
 import type { SecurityPolicyRequest, SecurityPolicyResponse } from "./intel/types.js";
+import { renderDashboardHtml, sendHtml, sendJson, type DashboardStatus } from "./dashboard/http.js";
 
 type RecordValue = Record<string, unknown>;
 type PauseAction = "pause" | "resume";
@@ -247,6 +248,9 @@ function summarizeAudit(lines: AuditJsonLine[]) {
   return summary;
 }
 
+const DASHBOARD_PAGE_PATH = "/plugins/claw-guard";
+const DASHBOARD_STATUS_PATH = "/plugins/claw-guard/api/status";
+
 const clawGuardPlugin: OpenClawPluginDefinition = {
   id: "claw-guard",
   name: "Claw Guard",
@@ -347,6 +351,72 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
     });
 
     api.registerService?.(autoUpgradeController.service);
+
+    const buildDashboardStatus = async (): Promise<DashboardStatus> => {
+      const snapshotPath = await resolvePauseSnapshotPath(api);
+      const snapshot = await detectSnapshotState(snapshotPath);
+      const auditLines = await readAuditLines(logPath, 20).catch(() => []);
+      return {
+        pluginId: clawGuardPlugin.id,
+        pluginName: clawGuardPlugin.name ?? clawGuardPlugin.id,
+        version: clawGuardPlugin.version ?? null,
+        generatedAt: new Date().toISOString(),
+        config: {
+          enabled: cfg.enabled,
+          mode: cfg.mode,
+          installInterception: cfg.intercept.installOperations,
+          intelUploadEnabled: cfg.intel.uploadEnabled,
+          intelFailClosed: cfg.intel.failClosed,
+        },
+        runtime: {
+          paused: pauseState.paused,
+          logPath,
+          snapshotPath,
+          snapshot,
+          modelAdapterReady: modelAdapter.isAvailable,
+          modelProvider: modelAdapter.provider ?? null,
+          lastAction: pauseState.lastAction,
+          lastActionAt: pauseState.lastActionAt,
+          lastSignal: pauseState.lastSignal,
+          lastSignalDispatch: pauseState.lastSignalDispatch,
+        },
+        hooks: {
+          recent: hookSignals.slice(-12),
+        },
+        audit: {
+          summary: summarizeAudit(auditLines),
+          recent: auditLines,
+        },
+      };
+    };
+
+    api.registerHttpRoute?.({
+      path: DASHBOARD_PAGE_PATH,
+      auth: "gateway",
+      handler: async (req, res) => {
+        if ((req.method ?? "GET").toUpperCase() !== "GET") {
+          res.statusCode = 405;
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.end("Method Not Allowed");
+          return true;
+        }
+        sendHtml(res, 200, renderDashboardHtml(DASHBOARD_STATUS_PATH));
+        return true;
+      },
+    });
+
+    api.registerHttpRoute?.({
+      path: DASHBOARD_STATUS_PATH,
+      auth: "gateway",
+      handler: async (req, res) => {
+        if ((req.method ?? "GET").toUpperCase() !== "GET") {
+          sendJson(res, 405, { error: "method_not_allowed" });
+          return true;
+        }
+        sendJson(res, 200, await buildDashboardStatus());
+        return true;
+      },
+    });
 
     api.registerCommand?.({
       name: "help_sec",

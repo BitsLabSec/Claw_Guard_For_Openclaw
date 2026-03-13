@@ -28,6 +28,26 @@ export type OpenClawPluginCommandDefinition = {
   handler: (ctx: unknown) => unknown | Promise<unknown>;
 };
 
+export type OpenClawPluginHttpRouteAuth = "gateway" | "plugin";
+export type OpenClawPluginHttpRouteMatch = "exact" | "prefix";
+
+export type OpenClawPluginHttpRouteHandler = (
+  req: { method?: string; url?: string },
+  res: {
+    statusCode: number;
+    setHeader: (name: string, value: string) => void;
+    end: (body?: string) => void;
+  },
+) => boolean | void | Promise<boolean | void>;
+
+export type OpenClawPluginHttpRouteParams = {
+  path: string;
+  auth: OpenClawPluginHttpRouteAuth;
+  match?: OpenClawPluginHttpRouteMatch;
+  replaceExisting?: boolean;
+  handler: OpenClawPluginHttpRouteHandler;
+};
+
 export type OpenClawPluginServiceContext = {
   config?: unknown;
   workspaceDir?: string;
@@ -157,6 +177,7 @@ export type OpenClawPluginApi = {
   pluginConfig?: Record<string, unknown>;
   logger: OpenClawPluginLogger;
   registerCommand?: (command: OpenClawPluginCommandDefinition) => void;
+  registerHttpRoute?: (params: OpenClawPluginHttpRouteParams) => void;
   registerService?: (service: OpenClawPluginService) => void;
   on?: OpenClawPluginOnFn;
   resolvePath?: (input: string) => string;
