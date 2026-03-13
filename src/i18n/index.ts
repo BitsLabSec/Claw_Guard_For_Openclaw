@@ -71,17 +71,44 @@ function inferLocaleFromRecipient(recipient: string | undefined): SupportedLocal
   return undefined;
 }
 
+function inferLocaleFromAcceptLanguage(value: string | undefined): SupportedLocale | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  for (const candidate of trimmed.split(",")) {
+    const tag = candidate.split(";", 1)[0]?.trim();
+    const normalized = normalizeLocaleValue(tag);
+    if (normalized) {
+      return normalized;
+    }
+  }
+
+  return undefined;
+}
+
+export function resolveSupportedLocale(params: {
+  preferredLocale?: string;
+  recipient?: string;
+  envLocale?: string;
+  acceptLanguage?: string;
+}): SupportedLocale {
+  return (
+    normalizeLocaleValue(params.preferredLocale) ??
+    inferLocaleFromAcceptLanguage(params.acceptLanguage) ??
+    inferLocaleFromRecipient(params.recipient) ??
+    normalizeLocaleValue(params.envLocale) ??
+    "en-US"
+  );
+}
+
 export function resolveNoticeLocale(params: {
   preferredLocale?: string;
   recipient?: string;
   envLocale?: string;
 }): SupportedLocale {
-  return (
-    normalizeLocaleValue(params.preferredLocale) ??
-    inferLocaleFromRecipient(params.recipient) ??
-    normalizeLocaleValue(params.envLocale) ??
-    "en-US"
-  );
+  return resolveSupportedLocale(params);
 }
 
 export function formatGuardNotice(

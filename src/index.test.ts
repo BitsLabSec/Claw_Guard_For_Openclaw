@@ -298,20 +298,28 @@ describe("clawGuardPlugin uninstall command", () => {
     const harness = await createHarness({});
     clawGuardPlugin.register(harness.api);
 
-    const pageRoute = harness.routeMap.get("/plugins/claw-guard");
-    const statusRoute = harness.routeMap.get("/plugins/claw-guard/api/status");
+    const pageRoute = harness.routeMap.get("/clawguard");
+    const statusRoute = harness.routeMap.get("/clawguard/api/status");
+    const actionRoute = harness.routeMap.get("/clawguard/api/action");
 
     expect(pageRoute?.auth).toBe("gateway");
     expect(statusRoute?.auth).toBe("gateway");
+    expect(actionRoute?.auth).toBe("gateway");
+    expect(actionRoute?.match).toBe("prefix");
 
     const response = createMockResponse();
-    const handled = await pageRoute?.handler({ method: "GET", url: "/plugins/claw-guard" }, response.res);
+    const handled = await pageRoute?.handler(
+      { method: "GET", url: "/clawguard" },
+      response.res,
+    );
 
     expect(handled).toBe(true);
     expect(response.res.statusCode).toBe(200);
     expect(response.getHeader("content-type")).toContain("text/html");
     expect(response.getBody()).toContain("Claw Guard dashboard prototype");
-    expect(response.getBody()).toContain("/plugins/claw-guard/api/status");
+    expect(response.getBody()).toContain("/clawguard/api/status");
+    expect(response.getBody()).toContain("/clawguard/api/action");
+    expect(response.getBody()).toContain("pause-btn");
   });
 
   it("serves dashboard status json with runtime state", async () => {
@@ -334,10 +342,10 @@ describe("clawGuardPlugin uninstall command", () => {
     });
     clawGuardPlugin.register(harness.api);
 
-    const statusRoute = harness.routeMap.get("/plugins/claw-guard/api/status");
+    const statusRoute = harness.routeMap.get("/clawguard/api/status");
     const response = createMockResponse();
     const handled = await statusRoute?.handler(
-      { method: "GET", url: "/plugins/claw-guard/api/status" },
+      { method: "GET", url: "/clawguard/api/status" },
       response.res,
     );
 
@@ -357,6 +365,56 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(payload.config.mode).toBe("enforce");
     expect(payload.audit.summary.blocked).toBe(1);
     expect(payload.audit.summary.total).toBe(1);
+  });
+
+  it("localizes the dashboard html from accept-language", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const pageRoute = harness.routeMap.get("/clawguard");
+    const response = createMockResponse();
+    const handled = await pageRoute?.handler(
+      {
+        method: "GET",
+        url: "/clawguard",
+        headers: { "accept-language": "zh-CN,zh;q=0.9,en;q=0.8" },
+      },
+      response.res,
+    );
+
+    expect(handled).toBe(true);
+    expect(response.res.statusCode).toBe(200);
+    expect(response.getBody()).toContain("Claw Guard 页面原型");
+    expect(response.getBody()).toContain("在同一个 OpenClaw gateway 中查看安全状态");
+  });
+
+  it("runs dashboard actions through the action api and exposes latest results in status", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const actionRoute = harness.routeMap.get("/clawguard/api/action");
+    const actionResponse = createMockResponse();
+    const actionHandled = await actionRoute?.handler(
+      { method: "POST", url: "/clawguard/api/action/config-scan" },
+      actionResponse.res,
+    );
+
+    expect(actionHandled).toBe(true);
+    expect(actionResponse.res.statusCode).toBe(200);
+
+    const statusRoute = harness.routeMap.get("/clawguard/api/status");
+    const statusResponse = createMockResponse();
+    await statusRoute?.handler({ method: "GET", url: "/clawguard/api/status" }, statusResponse.res);
+
+    const payload = JSON.parse(statusResponse.getBody()) as {
+      dashboard: {
+        latestAction: { kind: string } | null;
+        latestScans: { config: Record<string, unknown> | null };
+      };
+    };
+
+    expect(payload.dashboard.latestAction?.kind).toBe("config-scan");
+    expect(payload.dashboard.latestScans.config).not.toBeNull();
   });
 
   it("returns structured audit tail and block stats", async () => {

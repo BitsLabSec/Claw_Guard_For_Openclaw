@@ -1,3 +1,5 @@
+import type { DashboardMessages } from "../i18n/dashboard.js";
+
 type DashboardSummary = {
   total: number;
   blocked: number;
@@ -42,6 +44,13 @@ type DashboardStatus = {
     summary: DashboardSummary;
     recent: Array<Record<string, unknown>>;
   };
+  dashboard: {
+    latestAction: Record<string, unknown> | null;
+    latestScans: {
+      config: Record<string, unknown> | null;
+      exposure: Record<string, unknown> | null;
+    };
+  };
 };
 
 function escapeHtml(value: string): string {
@@ -53,22 +62,19 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-function renderBadgeClass(value: boolean): string {
-  return value ? "ok" : "warn";
-}
-
-function renderBool(value: boolean): string {
-  return value ? "Yes" : "No";
-}
-
-export function renderDashboardHtml(statusApiPath: string): string {
+export function renderDashboardHtml(
+  statusApiPath: string,
+  actionApiPath: string,
+  messages: DashboardMessages,
+): string {
   const escapedApiPath = escapeHtml(statusApiPath);
+  const escapedActionApiPath = escapeHtml(actionApiPath);
   return `<!doctype html>
-<html lang="en">
+<html lang="${escapeHtml(messages.lang)}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Claw Guard</title>
+    <title>${escapeHtml(messages.title)}</title>
     <style>
       :root {
         color-scheme: light;
@@ -198,6 +204,34 @@ export function renderDashboardHtml(statusApiPath: string): string {
         margin-top: 14px;
       }
 
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      button {
+        appearance: none;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.8);
+        color: var(--ink);
+        padding: 10px 14px;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button.primary {
+        background: var(--accent);
+        color: #f6fbf8;
+        border-color: transparent;
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
       .loading {
         background: rgba(255, 255, 255, 0.7);
         border: 1px dashed var(--line);
@@ -220,41 +254,69 @@ export function renderDashboardHtml(statusApiPath: string): string {
   <body>
     <main>
       <section class="hero">
-        <div class="eyebrow">Claw Guard dashboard prototype</div>
-        <h1>Security state inside the same OpenClaw gateway.</h1>
+        <div class="eyebrow">${escapeHtml(messages.heroEyebrow)}</div>
+        <h1>${escapeHtml(messages.heroTitle)}</h1>
         <p class="subtitle">
-          This page is served by the plugin itself through <code>api.registerHttpRoute()</code>.
-          It is not injected into the built-in dashboard shell.
+          ${escapeHtml(messages.heroSubtitle)}
         </p>
-        <div id="loading" class="loading">Loading status from <code>${escapedApiPath}</code>...</div>
+        <div id="loading" class="loading">${escapeHtml(messages.loading)} <code>${escapedApiPath}</code>...</div>
         <div id="error" class="error"></div>
       </section>
 
       <section class="grid">
         <article class="panel">
-          <div class="eyebrow">Runtime</div>
-          <div id="runtime-badge" class="badge warn">Waiting for data</div>
+          <div class="eyebrow">${escapeHtml(messages.runtime)}</div>
+          <div id="runtime-badge" class="badge warn">${escapeHtml(messages.waiting)}</div>
           <dl id="runtime-meta" class="meta"></dl>
         </article>
         <article class="panel">
-          <div class="eyebrow">Config</div>
-          <div id="config-badge" class="badge warn">Waiting for data</div>
+          <div class="eyebrow">${escapeHtml(messages.config)}</div>
+          <div id="config-badge" class="badge warn">${escapeHtml(messages.waiting)}</div>
           <dl id="config-meta" class="meta"></dl>
         </article>
       </section>
 
       <section class="panel" style="margin-top: 18px;">
-        <div class="eyebrow">Audit summary</div>
+        <div class="eyebrow">${escapeHtml(messages.auditSummary)}</div>
         <div id="stats" class="stats"></div>
       </section>
 
       <section class="grid" style="margin-top: 18px;">
         <article class="panel">
-          <div class="eyebrow">Recent hooks</div>
+          <div class="eyebrow">${escapeHtml(messages.actions)}</div>
+          <div class="actions">
+            <button id="refresh-btn" class="primary">${escapeHtml(messages.refresh)}</button>
+            <button id="pause-btn">${escapeHtml(messages.pauseAction)}</button>
+            <button id="resume-btn">${escapeHtml(messages.resumeAction)}</button>
+            <button id="config-scan-btn">${escapeHtml(messages.configScanAction)}</button>
+            <button id="exposure-scan-btn">${escapeHtml(messages.exposureScanAction)}</button>
+          </div>
+          <div id="action-state" class="loading" style="margin-top:12px;">${escapeHtml(messages.idle)}</div>
+        </article>
+        <article class="panel">
+          <div class="eyebrow">${escapeHtml(messages.latestAction)}</div>
+          <pre id="latest-action-json">null</pre>
+        </article>
+      </section>
+
+      <section class="grid" style="margin-top: 18px;">
+        <article class="panel">
+          <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.configScan)}</div>
+          <pre id="config-scan-json">${escapeHtml(messages.noScanYet)}</pre>
+        </article>
+        <article class="panel">
+          <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.exposureScan)}</div>
+          <pre id="exposure-scan-json">${escapeHtml(messages.noScanYet)}</pre>
+        </article>
+      </section>
+
+      <section class="grid" style="margin-top: 18px;">
+        <article class="panel">
+          <div class="eyebrow">${escapeHtml(messages.recentHooks)}</div>
           <pre id="hooks-json">[]</pre>
         </article>
         <article class="panel">
-          <div class="eyebrow">Recent audit lines</div>
+          <div class="eyebrow">${escapeHtml(messages.recentAuditLines)}</div>
           <pre id="audit-json">[]</pre>
         </article>
       </section>
@@ -262,6 +324,15 @@ export function renderDashboardHtml(statusApiPath: string): string {
 
     <script>
       const statusApiPath = ${JSON.stringify(statusApiPath)};
+      const actionApiPath = ${JSON.stringify(actionApiPath)};
+      const messages = ${JSON.stringify(messages)};
+
+      function setActionState(text, isError) {
+        const node = document.getElementById("action-state");
+        node.textContent = text;
+        node.className = isError ? "error" : "loading";
+        node.style.display = "block";
+      }
 
       function setMeta(target, entries) {
         target.innerHTML = entries.map(([label, value]) =>
@@ -304,42 +375,80 @@ export function renderDashboardHtml(statusApiPath: string): string {
           setBadge(
             document.getElementById("runtime-badge"),
             !data.runtime.paused,
-            data.runtime.paused ? "Paused" : "Active"
+            data.runtime.paused ? messages.paused : messages.active
           );
           setBadge(
             document.getElementById("config-badge"),
             data.config.enabled,
-            data.config.enabled ? "Enabled" : "Disabled"
+            data.config.enabled ? messages.enabled : messages.disabled
           );
 
           setMeta(document.getElementById("runtime-meta"), [
-            ["Generated", data.generatedAt],
-            ["Model adapter", data.runtime.modelAdapterReady ? "ready" : "unavailable"],
-            ["Model provider", data.runtime.modelProvider || "none"],
-            ["Log path", data.runtime.logPath],
-            ["Snapshot path", data.runtime.snapshotPath],
-            ["Snapshot valid", data.runtime.snapshot.valid ? "yes" : "no"],
-            ["Last action", data.runtime.lastAction || "none"],
-            ["Last signal", data.runtime.lastSignal || "none"],
+            [messages.generated, data.generatedAt],
+            [messages.modelAdapter, data.runtime.modelAdapterReady ? messages.ready : messages.unavailable],
+            [messages.modelProvider, data.runtime.modelProvider || messages.none],
+            [messages.logPath, data.runtime.logPath],
+            [messages.snapshotPath, data.runtime.snapshotPath],
+            [messages.snapshotValid, data.runtime.snapshot.valid ? messages.yes : messages.no],
+            [messages.lastAction, data.runtime.lastAction || messages.none],
+            [messages.lastSignal, data.runtime.lastSignal || messages.none],
           ]);
 
           setMeta(document.getElementById("config-meta"), [
-            ["Mode", data.config.mode],
-            ["Install interception", ${JSON.stringify(renderBool(true))}.replace("Yes", data.config.installInterception ? "Yes" : "No")],
-            ["Intel upload", data.config.intelUploadEnabled ? "Yes" : "No"],
-            ["Fail closed", data.config.intelFailClosed ? "Yes" : "No"],
-            ["Plugin", data.pluginName + (data.version ? " v" + data.version : "")],
+            [messages.mode, data.config.mode],
+            [messages.installInterception, data.config.installInterception ? messages.yes : messages.no],
+            [messages.intelUpload, data.config.intelUploadEnabled ? messages.yes : messages.no],
+            [messages.failClosed, data.config.intelFailClosed ? messages.yes : messages.no],
+            [messages.plugin, data.pluginName + (data.version ? " v" + data.version : "")],
           ]);
 
           setStats(document.getElementById("stats"), data.audit.summary);
           document.getElementById("hooks-json").textContent = JSON.stringify(data.hooks.recent, null, 2);
           document.getElementById("audit-json").textContent = JSON.stringify(data.audit.recent, null, 2);
+          document.getElementById("latest-action-json").textContent = data.dashboard.latestAction
+            ? JSON.stringify(data.dashboard.latestAction, null, 2)
+            : messages.noActionYet;
+          document.getElementById("config-scan-json").textContent = data.dashboard.latestScans.config
+            ? JSON.stringify(data.dashboard.latestScans.config, null, 2)
+            : messages.noScanYet;
+          document.getElementById("exposure-scan-json").textContent = data.dashboard.latestScans.exposure
+            ? JSON.stringify(data.dashboard.latestScans.exposure, null, 2)
+            : messages.noScanYet;
         } catch (err) {
           loading.style.display = "none";
           error.style.display = "block";
-          error.textContent = "Failed to load Claw Guard status: " + String(err);
+          error.textContent = messages.loadError + " " + String(err);
         }
       }
+
+      async function invokeAction(action) {
+        const buttons = Array.from(document.querySelectorAll("button"));
+        for (const button of buttons) button.disabled = true;
+        setActionState(messages.running, false);
+        try {
+          const response = await fetch(actionApiPath + "/" + encodeURIComponent(action), {
+            method: "POST",
+            headers: { "Accept": "application/json" },
+            credentials: "same-origin",
+          });
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(JSON.stringify(payload));
+          }
+          setActionState(messages.idle, false);
+          await load();
+        } catch (err) {
+          setActionState(messages.requestFailed + " " + String(err), true);
+        } finally {
+          for (const button of buttons) button.disabled = false;
+        }
+      }
+
+      document.getElementById("refresh-btn").addEventListener("click", () => load());
+      document.getElementById("pause-btn").addEventListener("click", () => invokeAction("pause"));
+      document.getElementById("resume-btn").addEventListener("click", () => invokeAction("resume"));
+      document.getElementById("config-scan-btn").addEventListener("click", () => invokeAction("config-scan"));
+      document.getElementById("exposure-scan-btn").addEventListener("click", () => invokeAction("exposure-scan"));
 
       load();
     </script>

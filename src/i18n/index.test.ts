@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGuardNotice, resolveNoticeLocale } from "./index.js";
+import { formatGuardNotice, resolveNoticeLocale, resolveSupportedLocale } from "./index.js";
 
 describe("i18n notices", () => {
   it("prefers configured locale", () => {
@@ -22,5 +22,10 @@ describe("i18n notices", () => {
 
     expect(message).toContain("Claw Guard 警告");
     expect(message).toContain("工具：exec");
+  });
+
+  it("resolves locale from accept-language", () => {
+    expect(resolveSupportedLocale({ acceptLanguage: "zh-CN,zh;q=0.9,en;q=0.8" })).toBe("zh-CN");
+    expect(resolveSupportedLocale({ acceptLanguage: "fr;q=0.8,en;q=0.7" })).toBe("fr-FR");
   });
 });

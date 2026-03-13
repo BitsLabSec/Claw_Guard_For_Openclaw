@@ -32,6 +32,8 @@ import {
 import { createHttpIntelClient } from "./intel/http-client.js";
 import type { SecurityPolicyRequest, SecurityPolicyResponse } from "./intel/types.js";
 import { renderDashboardHtml, sendHtml, sendJson, type DashboardStatus } from "./dashboard/http.js";
+import { getDashboardMessages } from "./i18n/dashboard.js";
+import { resolveSupportedLocale } from "./i18n/index.js";
 
 type RecordValue = Record<string, unknown>;
 type PauseAction = "pause" | "resume";
@@ -248,8 +250,20 @@ function summarizeAudit(lines: AuditJsonLine[]) {
   return summary;
 }
 
-const DASHBOARD_PAGE_PATH = "/plugins/claw-guard";
-const DASHBOARD_STATUS_PATH = "/plugins/claw-guard/api/status";
+function headerValue(
+  headers: Record<string, string | string[] | undefined> | undefined,
+  name: string,
+): string | undefined {
+  const value = headers?.[name];
+  if (Array.isArray(value)) {
+    return value[0];
+  }
+  return typeof value === "string" ? value : undefined;
+}
+
+const DASHBOARD_PAGE_PATH = "/clawguard";
+const DASHBOARD_STATUS_PATH = "/clawguard/api/status";
+const DASHBOARD_ACTION_PATH = "/clawguard/api/action";
 
 const clawGuardPlugin: OpenClawPluginDefinition = {
   id: "claw-guard",
@@ -293,6 +307,19 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
     const audit = createFileAuditWriter(logPath);
     const intelClient = createHttpIntelClient({ config: cfg, logger: api.logger });
     let upgradeLaunchInProgress = false;
+    const dashboardState: {
+      latestAction: Record<string, unknown> | null;
+      latestScans: {
+        config: Record<string, unknown> | null;
+        exposure: Record<string, unknown> | null;
+      };
+    } = {
+      latestAction: null,
+      latestScans: {
+        config: null,
+        exposure: null,
+      },
+    };
 
     const writeAudit = async (event: GuardEvent) => {
       const verdict = evaluateEvent(cfg, event);
@@ -352,6 +379,169 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
 
     api.registerService?.(autoUpgradeController.service);
 
+    const runExposureScan = async () => {
+      const findings = await exposureScanner.scan();
+      const result = { count: findings.length, findings };
+      dashboardState.latestScans.exposure = result;
+      dashboardState.latestAction = {
+        kind: "exposure-scan",
+        at: new Date().toISOString(),
+        result,
+      };
+      return result;
+    };
+
+    const runConfigScan = async () => {
+      const report = await configSecurityScanner.scan();
+      dashboardState.latestScans.config = report as Record<string, unknown>;
+      dashboardState.latestAction = {
+        kind: "config-scan",
+        at: new Date().toISOString(),
+        result: report,
+      };
+      return report;
+    };
+
+    const runPause = async () => {
+      if (pauseState.paused) {
+        const result = {
+          ok: true,
+          paused: true,
+          message: "already paused",
+        };
+        dashboardState.latestAction = {
+          kind: "pause",
+          at: new Date().toISOString(),
+          result,
+        };
+        return result;
+      }
+
+      const snapshotPath = await resolvePauseSnapshotPath(api);
+      const currentConfig = await fileAccess.loadConfig();
+      const { nextConfig, snapshot, pausedChannels } = applyEmergencyPause(currentConfig);
+      await writePauseSnapshot(snapshotPath, snapshot);
+
+      try {
+        await fileAccess.writeConfig(nextConfig);
+      } catch (err) {
+        await clearPauseSnapshot(snapshotPath).catch(() => undefined);
+        throw err;
+      }
+
+      pauseState.paused = true;
+      pauseState.lastAction = "pause";
+      pauseState.lastActionAt = new Date().toISOString();
+      cfg.pause.active = true;
+
+      const childKill = await terminateChildProcesses({
+        enabled: cfg.pause.killChildren,
+        scope: cfg.pause.killScope,
+        graceMs: cfg.pause.killGraceMs,
+        rootPid: process.pid,
+      }).catch((err) => ({
+        enabled: cfg.pause.killChildren,
+        skipped: true,
+        reason: `error:${String(err)}`,
+        platform: process.platform,
+        rootPid: process.pid,
+        scope: cfg.pause.killScope,
+        graceMs: cfg.pause.killGraceMs,
+        attempted: 0,
+        terminated: 0,
+        forceKilled: 0,
+        remaining: 0,
+      }));
+      pauseState.lastChildKill = childKill;
+      api.logger.warn(
+        `claw-guard sec_pause child-kill scope=${childKill.scope} ` +
+          `attempted=${childKill.attempted} forceKilled=${childKill.forceKilled} ` +
+          `remaining=${childKill.remaining} skipped=${childKill.skipped} reason=${childKill.reason ?? "none"}`,
+      );
+
+      const signal = resolveEmergencySignal(nextConfig);
+      scheduleEmergencyInterrupt(signal, "sec_pause");
+
+      void writeAudit({
+        kind: "command",
+        command: "sec_pause",
+        args: `signal=${signal}`,
+      }).catch((err) => {
+        api.logger.warn(`claw-guard audit write failed: ${String(err)}`);
+      });
+
+      const result = {
+        ok: true,
+        paused: true,
+        snapshotPath,
+        pausedChannels,
+        childKill,
+        signal,
+        actionAt: pauseState.lastActionAt,
+      };
+      dashboardState.latestAction = {
+        kind: "pause",
+        at: new Date().toISOString(),
+        result,
+      };
+      return result;
+    };
+
+    const runResume = async () => {
+      const snapshotPath = await resolvePauseSnapshotPath(api);
+      const snapshot = await readPauseSnapshot(snapshotPath);
+      if (!snapshot) {
+        const result = {
+          ok: false,
+          error: "pause snapshot missing or invalid, resume aborted",
+          snapshotPath,
+        };
+        dashboardState.latestAction = {
+          kind: "resume",
+          at: new Date().toISOString(),
+          result,
+        };
+        return result;
+      }
+
+      const currentConfig = await fileAccess.loadConfig();
+      const { nextConfig, restoredChannels } = applyEmergencyResume(currentConfig, snapshot);
+      await fileAccess.writeConfig(nextConfig);
+      await clearPauseSnapshot(snapshotPath);
+
+      pauseState.paused = false;
+      pauseState.lastAction = "resume";
+      pauseState.lastActionAt = new Date().toISOString();
+      cfg.pause.active = false;
+      pauseState.lastChildKill = null;
+
+      const signal: "SIGUSR1" = "SIGUSR1";
+      scheduleEmergencyInterrupt(signal, "sec_resume");
+
+      void writeAudit({
+        kind: "command",
+        command: "sec_resume",
+        args: `signal=${signal}`,
+      }).catch((err) => {
+        api.logger.warn(`claw-guard audit write failed: ${String(err)}`);
+      });
+
+      const result = {
+        ok: true,
+        paused: false,
+        snapshotPath,
+        restoredChannels,
+        signal,
+        actionAt: pauseState.lastActionAt,
+      };
+      dashboardState.latestAction = {
+        kind: "resume",
+        at: new Date().toISOString(),
+        result,
+      };
+      return result;
+    };
+
     const buildDashboardStatus = async (): Promise<DashboardStatus> => {
       const snapshotPath = await resolvePauseSnapshotPath(api);
       const snapshot = await detectSnapshotState(snapshotPath);
@@ -387,6 +577,7 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
           summary: summarizeAudit(auditLines),
           recent: auditLines,
         },
+        dashboard: dashboardState,
       };
     };
 
@@ -400,7 +591,20 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
           res.end("Method Not Allowed");
           return true;
         }
-        sendHtml(res, 200, renderDashboardHtml(DASHBOARD_STATUS_PATH));
+        const locale = resolveSupportedLocale({
+          preferredLocale: cfg.notifications.defaultLocale,
+          envLocale: process.env.LANG,
+          acceptLanguage: headerValue(req.headers, "accept-language"),
+        });
+        sendHtml(
+          res,
+          200,
+          renderDashboardHtml(
+            DASHBOARD_STATUS_PATH,
+            DASHBOARD_ACTION_PATH,
+            getDashboardMessages(locale),
+          ),
+        );
         return true;
       },
     });
@@ -415,6 +619,37 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
         }
         sendJson(res, 200, await buildDashboardStatus());
         return true;
+      },
+    });
+
+    api.registerHttpRoute?.({
+      path: DASHBOARD_ACTION_PATH,
+      auth: "gateway",
+      match: "prefix",
+      handler: async (req, res) => {
+        if ((req.method ?? "GET").toUpperCase() !== "POST") {
+          sendJson(res, 405, { error: "method_not_allowed" });
+          return true;
+        }
+        const pathname = new URL(req.url ?? DASHBOARD_ACTION_PATH, "http://localhost").pathname;
+        const action = pathname.slice(DASHBOARD_ACTION_PATH.length + 1);
+        switch (action) {
+          case "pause":
+            sendJson(res, 200, await runPause());
+            return true;
+          case "resume":
+            sendJson(res, 200, await runResume());
+            return true;
+          case "config-scan":
+            sendJson(res, 200, await runConfigScan());
+            return true;
+          case "exposure-scan":
+            sendJson(res, 200, await runExposureScan());
+            return true;
+          default:
+            sendJson(res, 404, { error: "unknown_action", action });
+            return true;
+        }
       },
     });
 
@@ -523,8 +758,7 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       description: "Run public exposure scan against OpenClaw config",
       requireAuth: false,
       handler: async () => {
-        const findings = await exposureScanner.scan();
-        return { text: JSON.stringify({ count: findings.length, findings }, null, 2) };
+        return { text: JSON.stringify(await runExposureScan(), null, 2) };
       },
     });
 
@@ -533,8 +767,7 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       description: "Run configuration security scan against OpenClaw config",
       requireAuth: false,
       handler: async () => {
-        const report = await configSecurityScanner.scan();
-        return { text: JSON.stringify(report, null, 2) };
+        return { text: JSON.stringify(await runConfigScan(), null, 2) };
       },
     });
 
@@ -560,150 +793,14 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       name: "sec_pause",
       description: "Emergency pause: block ingress, tools, and cron",
       requireAuth: true,
-      handler: async () => {
-        if (pauseState.paused) {
-          return {
-            text: JSON.stringify(
-              {
-                ok: true,
-                paused: true,
-                message: "already paused",
-              },
-              null,
-              2,
-            ),
-          };
-        }
-
-        const snapshotPath = await resolvePauseSnapshotPath(api);
-        const currentConfig = await fileAccess.loadConfig();
-        const { nextConfig, snapshot, pausedChannels } = applyEmergencyPause(currentConfig);
-        await writePauseSnapshot(snapshotPath, snapshot);
-
-        try {
-          await fileAccess.writeConfig(nextConfig);
-        } catch (err) {
-          await clearPauseSnapshot(snapshotPath).catch(() => undefined);
-          throw err;
-        }
-
-        pauseState.paused = true;
-        pauseState.lastAction = "pause";
-        pauseState.lastActionAt = new Date().toISOString();
-        cfg.pause.active = true;
-
-        const childKill = await terminateChildProcesses({
-          enabled: cfg.pause.killChildren,
-          scope: cfg.pause.killScope,
-          graceMs: cfg.pause.killGraceMs,
-          rootPid: process.pid,
-        }).catch((err) => ({
-          enabled: cfg.pause.killChildren,
-          skipped: true,
-          reason: `error:${String(err)}`,
-          platform: process.platform,
-          rootPid: process.pid,
-          scope: cfg.pause.killScope,
-          graceMs: cfg.pause.killGraceMs,
-          attempted: 0,
-          terminated: 0,
-          forceKilled: 0,
-          remaining: 0,
-        }));
-        pauseState.lastChildKill = childKill;
-        api.logger.warn(
-          `claw-guard sec_pause child-kill scope=${childKill.scope} ` +
-            `attempted=${childKill.attempted} forceKilled=${childKill.forceKilled} ` +
-            `remaining=${childKill.remaining} skipped=${childKill.skipped} reason=${childKill.reason ?? "none"}`,
-        );
-
-        const signal = resolveEmergencySignal(nextConfig);
-        scheduleEmergencyInterrupt(signal, "sec_pause");
-
-        void writeAudit({
-          kind: "command",
-          command: "sec_pause",
-          args: `signal=${signal}`,
-        }).catch((err) => {
-          api.logger.warn(`claw-guard audit write failed: ${String(err)}`);
-        });
-
-        return {
-          text: JSON.stringify(
-            {
-              ok: true,
-              paused: true,
-              snapshotPath,
-              pausedChannels,
-              childKill,
-              signal,
-              actionAt: pauseState.lastActionAt,
-            },
-            null,
-            2,
-          ),
-        };
-      },
+      handler: async () => ({ text: JSON.stringify(await runPause(), null, 2) }),
     });
 
     api.registerCommand?.({
       name: "sec_resume",
       description: "Resume from emergency pause using snapshot restore",
       requireAuth: true,
-      handler: async () => {
-        const snapshotPath = await resolvePauseSnapshotPath(api);
-        const snapshot = await readPauseSnapshot(snapshotPath);
-        if (!snapshot) {
-          return {
-            text: JSON.stringify(
-              {
-                ok: false,
-                error: "pause snapshot missing or invalid, resume aborted",
-                snapshotPath,
-              },
-              null,
-              2,
-            ),
-          };
-        }
-
-        const currentConfig = await fileAccess.loadConfig();
-        const { nextConfig, restoredChannels } = applyEmergencyResume(currentConfig, snapshot);
-        await fileAccess.writeConfig(nextConfig);
-        await clearPauseSnapshot(snapshotPath);
-
-        pauseState.paused = false;
-        pauseState.lastAction = "resume";
-        pauseState.lastActionAt = new Date().toISOString();
-        cfg.pause.active = false;
-        pauseState.lastChildKill = null;
-
-        const signal: "SIGUSR1" = "SIGUSR1";
-        scheduleEmergencyInterrupt(signal, "sec_resume");
-
-        void writeAudit({
-          kind: "command",
-          command: "sec_resume",
-          args: `signal=${signal}`,
-        }).catch((err) => {
-          api.logger.warn(`claw-guard audit write failed: ${String(err)}`);
-        });
-
-        return {
-          text: JSON.stringify(
-            {
-              ok: true,
-              paused: false,
-              snapshotPath,
-              restoredChannels,
-              signal,
-              actionAt: pauseState.lastActionAt,
-            },
-            null,
-            2,
-          ),
-        };
-      },
+      handler: async () => ({ text: JSON.stringify(await runResume(), null, 2) }),
     });
 
     api.registerCommand?.({
