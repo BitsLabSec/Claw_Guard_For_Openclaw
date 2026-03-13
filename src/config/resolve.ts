@@ -5,6 +5,8 @@ import type {
   PauseKillScope,
 } from "./types.js";
 
+const DEFAULT_INTEL_ENDPOINT = "http://127.0.0.1:8787";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -54,6 +56,7 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
   const enabled = typeof raw.enabled === "boolean" ? raw.enabled : true;
   const mode = resolveMode(raw.mode);
 
+  const notifications = isRecord(raw.notifications) ? raw.notifications : {};
   const pause = isRecord(raw.pause) ? raw.pause : {};
   const log = isRecord(raw.log) ? raw.log : {};
   const intercept = isRecord(raw.intercept) ? raw.intercept : {};
@@ -66,6 +69,16 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
   return {
     enabled,
     mode,
+    notifications: {
+      channelWarningsEnabled:
+        typeof notifications.channelWarningsEnabled === "boolean"
+          ? notifications.channelWarningsEnabled
+          : true,
+      defaultLocale:
+        typeof notifications.defaultLocale === "string" && notifications.defaultLocale.trim()
+          ? notifications.defaultLocale.trim()
+          : undefined,
+    },
     autoUpgrade: {
       enabled: typeof autoUpgrade.enabled === "boolean" ? autoUpgrade.enabled : false,
       dailyTime:
@@ -103,7 +116,9 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
     intel: {
       uploadEnabled: typeof intel.uploadEnabled === "boolean" ? intel.uploadEnabled : false,
       endpoint:
-        typeof intel.endpoint === "string" && intel.endpoint.trim() ? intel.endpoint.trim() : undefined,
+        typeof intel.endpoint === "string" && intel.endpoint.trim()
+          ? intel.endpoint.trim()
+          : DEFAULT_INTEL_ENDPOINT,
       apiKey: typeof intel.apiKey === "string" && intel.apiKey.trim() ? intel.apiKey.trim() : undefined,
       timeoutMs:
         typeof intel.timeoutMs === "number" && Number.isFinite(intel.timeoutMs) && intel.timeoutMs > 0

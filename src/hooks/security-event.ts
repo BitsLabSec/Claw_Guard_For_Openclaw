@@ -1,6 +1,5 @@
 import type { GuardEvent } from "../guard/types.js";
 import type {
-  PluginHookAfterToolCallEvent,
   PluginHookBeforeToolCallEvent,
   PluginHookMessageReceivedEvent,
   PluginHookToolContext,
@@ -56,7 +55,21 @@ function buildInstructionForGuardEvent(event: GuardEvent): string {
   if (event.kind === "file") {
     return `${event.action} ${event.path}`;
   }
-  return event.url;
+  if (event.kind === "url") {
+    return event.url;
+  }
+  const fields = Object.entries(event.params)
+    .flatMap(([key, value]) => {
+      if (typeof value === "string" && value.trim()) {
+        return `${key}=${value.trim()}`;
+      }
+      if (typeof value === "number" || typeof value === "boolean") {
+        return `${key}=${String(value)}`;
+      }
+      return [];
+    })
+    .slice(0, 8);
+  return [event.toolName, ...fields].join(" ").trim();
 }
 
 export function buildSecurityEventFromBeforeToolCall(
@@ -80,6 +93,10 @@ export function buildSecurityEventFromBeforeToolCall(
   if (guardEvent.kind === "url") {
     labels.add("url_access");
   }
+  if (guardEvent.kind === "tool_call") {
+    labels.add("tool_call_detected");
+    labels.add(`tool_${guardEvent.toolName}`);
+  }
 
   return {
     guardEvent,
@@ -92,32 +109,6 @@ export function buildSecurityEventFromBeforeToolCall(
       metadata: { params: event.params },
       ...buildContextFields(ctx),
     },
-  };
-}
-
-export function buildSecurityEventFromAfterToolCall(
-  event: PluginHookAfterToolCallEvent,
-  ctx?: PluginHookToolContext,
-): SecurityEventRecord {
-  const labels = new Set<string>(detectInstructionLabels(event.toolName));
-  labels.add("tool_result");
-  if (event.error) {
-    labels.add("tool_error");
-  }
-
-  return {
-    kind: "tool_result",
-    source: "after_tool_call",
-    instruction: `${event.toolName}${event.error ? ` failed: ${event.error}` : " completed"}`,
-    labels: Array.from(labels),
-    toolName: event.toolName,
-    metadata: {
-      params: event.params,
-      durationMs: event.durationMs,
-      error: event.error,
-      result: event.result,
-    },
-    ...buildContextFields(ctx),
   };
 }
 

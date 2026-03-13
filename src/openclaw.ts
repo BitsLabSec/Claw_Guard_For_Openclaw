@@ -1,5 +1,4 @@
 import type {
-  PluginHookAfterToolCallEvent,
   PluginHookBeforeToolCallEvent,
   PluginHookBeforeToolCallResult,
   PluginHookMessageReceivedEvent,
@@ -8,7 +7,6 @@ import type {
 
 // Re-export so callers only need to import from one place.
 export type {
-  PluginHookAfterToolCallEvent,
   PluginHookBeforeToolCallEvent,
   PluginHookBeforeToolCallResult,
   PluginHookMessageReceivedEvent,
@@ -50,6 +48,61 @@ export type OpenClawRuntimeModelAuth = {
   source?: string;
 };
 
+export type OpenClawPluginRuntimeChannel = {
+  session?: {
+    resolveStorePath?: (store?: string, opts?: { agentId?: string }) => string;
+  };
+  telegram?: {
+    sendMessageTelegram?: (
+      to: string,
+      text: string,
+      opts?: { cfg?: unknown; accountId?: string; messageThreadId?: number },
+    ) => Promise<unknown>;
+  };
+  slack?: {
+    sendMessageSlack?: (
+      to: string,
+      text: string,
+      opts?: { cfg?: unknown; accountId?: string; threadTs?: string },
+    ) => Promise<unknown>;
+  };
+  discord?: {
+    sendMessageDiscord?: (
+      to: string,
+      text: string,
+      opts?: { cfg?: unknown; accountId?: string },
+    ) => Promise<unknown>;
+  };
+  signal?: {
+    sendMessageSignal?: (
+      to: string,
+      text: string,
+      opts?: { cfg?: unknown; accountId?: string },
+    ) => Promise<unknown>;
+  };
+  imessage?: {
+    sendMessageIMessage?: (
+      to: string,
+      text: string,
+      opts?: { config?: unknown; accountId?: string },
+    ) => Promise<unknown>;
+  };
+  whatsapp?: {
+    sendMessageWhatsApp?: (
+      to: string,
+      text: string,
+      opts: { verbose: boolean; cfg?: unknown; accountId?: string },
+    ) => Promise<unknown>;
+  };
+  line?: {
+    sendMessageLine?: (
+      to: string,
+      text: string,
+      opts?: { cfg?: unknown; accountId?: string; replyToken?: string },
+    ) => Promise<unknown>;
+  };
+};
+
 export type OpenClawPluginRuntime = {
   config?: {
     loadConfig?: () => Promise<unknown>;
@@ -64,6 +117,7 @@ export type OpenClawPluginRuntime = {
       cfg?: unknown;
     }) => Promise<OpenClawRuntimeModelAuth>;
   };
+  channel?: OpenClawPluginRuntimeChannel;
   subagent?: {
     run?: (params: {
       sessionKey: string;
@@ -88,11 +142,6 @@ export type OpenClawPluginOnFn = {
       event: PluginHookBeforeToolCallEvent,
       ctx: PluginHookToolContext,
     ) => PluginHookBeforeToolCallResult | Promise<PluginHookBeforeToolCallResult | void> | void,
-    opts?: unknown,
-  ): void;
-  (
-    hookName: "after_tool_call",
-    handler: (event: PluginHookAfterToolCallEvent, ctx: PluginHookToolContext) => unknown,
     opts?: unknown,
   ): void;
   (

@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { formatGuardNotice, resolveNoticeLocale } from "./index.js";
+
+describe("i18n notices", () => {
+  it("prefers configured locale", () => {
+    expect(resolveNoticeLocale({ preferredLocale: "ja-JP", recipient: "+8613712345678" })).toBe("ja-JP");
+  });
+
+  it("infers locale from recipient country code", () => {
+    expect(resolveNoticeLocale({ recipient: "+8613712345678" })).toBe("zh-CN");
+    expect(resolveNoticeLocale({ recipient: "+819012345678" })).toBe("ja-JP");
+  });
+
+  it("formats localized guard notice text", () => {
+    const message = formatGuardNotice("zh-CN", {
+      severity: "yellow",
+      action: "warn",
+      toolName: "exec",
+      instruction: "rm -rf /",
+      reasons: ["dangerous:destructive_command"],
+    });
+
+    expect(message).toContain("Claw Guard 警告");
+    expect(message).toContain("工具：exec");
+  });
+});

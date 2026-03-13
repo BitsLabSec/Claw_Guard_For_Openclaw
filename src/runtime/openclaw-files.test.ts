@@ -10,6 +10,10 @@ function baseConfig(): ClawGuardConfig {
   return {
     enabled: true,
     mode: "enforce",
+    notifications: {
+      channelWarningsEnabled: true,
+      defaultLocale: undefined,
+    },
     autoUpgrade: { enabled: false },
     pause: { active: false, killChildren: true, killScope: "managed", killGraceMs: 3000 },
     intercept: { installOperations: true },

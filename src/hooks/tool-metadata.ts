@@ -16,15 +16,23 @@ type FileToolMetadata = {
 type UrlToolMetadata = {
   kind: "url";
   urlPaths: string[];
+  fallbackToToolCall?: boolean;
 };
 
-type ToolMetadata = CommandToolMetadata | FileToolMetadata | UrlToolMetadata;
+type GenericToolCallMetadata = {
+  kind: "tool_call";
+};
+
+type ToolMetadata = CommandToolMetadata | FileToolMetadata | UrlToolMetadata | GenericToolCallMetadata;
 
 const TOOL_NAME_ALIASES: Record<string, string> = {
   bash: "exec",
   "apply-patch": "apply_patch",
   shell: "exec",
   command: "exec",
+  exec_command: "exec",
+  run_command: "exec",
+  terminal: "exec",
   read_file: "read",
   write_file: "write",
   delete_file: "delete_file",
@@ -35,7 +43,7 @@ const TOOL_NAME_ALIASES: Record<string, string> = {
 const TOOL_METADATA: Record<string, ToolMetadata> = {
   exec: {
     kind: "command",
-    commandPaths: ["command"],
+    commandPaths: ["command", "cmd"],
     argsPaths: ["args"],
   },
   read: {
@@ -70,6 +78,64 @@ const TOOL_METADATA: Record<string, ToolMetadata> = {
   browser: {
     kind: "url",
     urlPaths: ["targetUrl", "url", "request.url"],
+    fallbackToToolCall: true,
+  },
+  process: {
+    kind: "tool_call",
+  },
+  canvas: {
+    kind: "tool_call",
+  },
+  nodes: {
+    kind: "tool_call",
+  },
+  cron: {
+    kind: "tool_call",
+  },
+  message: {
+    kind: "tool_call",
+  },
+  tts: {
+    kind: "tool_call",
+  },
+  gateway: {
+    kind: "tool_call",
+  },
+  agents_list: {
+    kind: "tool_call",
+  },
+  sessions_list: {
+    kind: "tool_call",
+  },
+  sessions_history: {
+    kind: "tool_call",
+  },
+  sessions_send: {
+    kind: "tool_call",
+  },
+  sessions_spawn: {
+    kind: "tool_call",
+  },
+  subagents: {
+    kind: "tool_call",
+  },
+  session_status: {
+    kind: "tool_call",
+  },
+  web_search: {
+    kind: "tool_call",
+  },
+  image: {
+    kind: "tool_call",
+  },
+  pdf: {
+    kind: "tool_call",
+  },
+  memory_search: {
+    kind: "tool_call",
+  },
+  memory_get: {
+    kind: "tool_call",
   },
 };
 
@@ -101,6 +167,25 @@ function firstString(record: Record<string, unknown>, paths: string[]): string |
   return undefined;
 }
 
+function firstStringArray(record: Record<string, unknown>, paths: string[]): string | undefined {
+  for (const candidate of paths) {
+    const value = candidate.includes(".")
+      ? undefined
+      : (() => {
+          const raw = record[candidate];
+          return Array.isArray(raw) ? raw : undefined;
+        })();
+    if (!value) {
+      continue;
+    }
+    const joined = value.filter((entry) => typeof entry === "string").map((entry) => entry.trim()).filter(Boolean);
+    if (joined.length > 0) {
+      return joined.join(" ");
+    }
+  }
+  return undefined;
+}
+
 export function normalizeHookToolName(toolName: string): string {
   const normalized = toolName.trim().toLowerCase();
   return TOOL_NAME_ALIASES[normalized] ?? normalized;
@@ -118,7 +203,9 @@ export function readToolEventWithMetadata(event: PluginHookBeforeToolCallEvent):
     if (!command) {
       return null;
     }
-    const args = metadata.argsPaths ? firstString(event.params, metadata.argsPaths) : undefined;
+    const args = metadata.argsPaths
+      ? firstString(event.params, metadata.argsPaths) ?? firstStringArray(event.params, metadata.argsPaths)
+      : undefined;
     return { kind: "command", command, args };
   }
 
@@ -130,9 +217,18 @@ export function readToolEventWithMetadata(event: PluginHookBeforeToolCallEvent):
     return { kind: "file", action: metadata.action, path: filePath };
   }
 
+  if (metadata.kind === "tool_call") {
+    return { kind: "tool_call", toolName: canonicalToolName, params: event.params };
+  }
+
   const url = firstString(event.params, metadata.urlPaths);
   if (!url) {
-    return null;
+    return metadata.fallbackToToolCall
+      ? { kind: "tool_call", toolName: canonicalToolName, params: event.params }
+      : null;
   }
-  return { kind: "url", url };
+  if (metadata.kind === "url") {
+    return { kind: "url", url };
+  }
+  return null;
 }
