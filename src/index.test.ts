@@ -415,6 +415,27 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(response.getBody()).toContain('option value="en-US" selected="selected"');
   });
 
+  it("renders ja-JP dashboard copy instead of falling back to english", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const pageRoute = harness.routeMap.get("/clawguard");
+    const response = createMockResponse();
+    const handled = await pageRoute?.handler(
+      {
+        method: "GET",
+        url: "/clawguard?lang=ja-JP",
+      },
+      response.res,
+    );
+
+    expect(handled).toBe(true);
+    expect(response.res.statusCode).toBe(200);
+    expect(response.getBody()).toContain("Claw Guard ダッシュボード試作");
+    expect(response.getBody()).toContain("表示言語");
+    expect(response.getBody()).toContain('option value="ja-JP" selected="selected"');
+  });
+
   it("runs dashboard actions through the action api and exposes latest results in status", async () => {
     const harness = await createHarness({});
     clawGuardPlugin.register(harness.api);
