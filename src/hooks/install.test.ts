@@ -13,7 +13,7 @@ function baseConfig(): ClawGuardConfig {
     log: {},
     openclaw: {},
     model: {},
-    intel: { uploadEnabled: false },
+    intel: { uploadEnabled: false, timeoutMs: 2000, failClosed: false },
     rules: {
       allow: { commands: [], paths: [], urls: [] },
       deny: { commands: [], paths: [], urls: [] },
@@ -49,19 +49,20 @@ function makeMockApi() {
 }
 
 describe("installHooks", () => {
-  it("throws in enforce mode on denied command", () => {
+  it("returns block result in enforce mode on denied command", async () => {
     const cfg = baseConfig();
     cfg.rules.deny.commands = ["danger"];
     const { api, fire } = makeMockApi();
 
     installHooks(api, cfg);
 
-    expect(() =>
-      fire("before_tool_call", { toolName: "command", params: { command: "danger" } }),
-    ).toThrow(/claw-guard blocked/);
+    await expect(fire("before_tool_call", { toolName: "command", params: { command: "danger" } })).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (denylist:command)",
+    });
   });
 
-  it("warns in audit mode on denied command", () => {
+  it("warns in audit mode on denied command", async () => {
     const cfg = baseConfig();
     cfg.mode = "audit";
     cfg.rules.deny.commands = ["danger"];
@@ -69,78 +70,101 @@ describe("installHooks", () => {
 
     installHooks(api, cfg);
 
-    fire("before_tool_call", { toolName: "command", params: { command: "danger" } });
+    await fire("before_tool_call", { toolName: "command", params: { command: "danger" } });
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
-  it("throws in enforce mode on denied path from official read tool", () => {
+  it("returns block result in enforce mode on denied path from official read tool", async () => {
     const cfg = baseConfig();
     cfg.rules.deny.paths = ["/workspace/secret.txt"];
     const { api, fire } = makeMockApi();
 
     installHooks(api, cfg);
 
-    expect(() =>
+    await expect(
       fire("before_tool_call", { toolName: "read", params: { path: "/workspace/secret.txt" } }),
-    ).toThrow(/claw-guard blocked/);
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (denylist:path)",
+    });
   });
 
-  it("throws in enforce mode on denied url from browser tool", () => {
+  it("returns block result in enforce mode on denied url from browser tool", async () => {
     const cfg = baseConfig();
     cfg.rules.deny.urls = ["https://evil.example"];
     const { api, fire } = makeMockApi();
 
     installHooks(api, cfg);
 
-    expect(() =>
+    await expect(
       fire("before_tool_call", {
         toolName: "browser",
         params: { action: "open", targetUrl: "https://evil.example" },
       }),
-    ).toThrow(/claw-guard blocked/);
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (denylist:url)",
+    });
   });
 
-  it("blocks install operation regardless of allowlist", () => {
+  it("blocks when the guard server marks a command malicious", async () => {
     const cfg = baseConfig();
-    cfg.rules.allow.commands = ["openclaw plugins install @safe/pkg"];
     const { api, fire } = makeMockApi();
+    const evaluateRemote = vi.fn(async () => ({
+      decision: "block" as const,
+      risk: "high" as const,
+      reasons: ["policy:plugin_install"],
+      policyTags: ["plugin_install"],
+    }));
 
-    installHooks(api, cfg);
+    installHooks(api, cfg, { evaluateRemote });
 
-    expect(() =>
+    await expect(
       fire("before_tool_call", {
         toolName: "command",
         params: { command: "openclaw plugins install @safe/pkg" },
       }),
-    ).toThrow(/supply-chain install operation/);
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (policy:plugin_install)",
+    });
   });
 
-  it("blocks install operation from bash alias", () => {
+  it("uploads message instructions for server-side classification", async () => {
     const cfg = baseConfig();
     const { api, fire } = makeMockApi();
+    const evaluateRemote = vi.fn(async () => ({
+      decision: "warn" as const,
+      risk: "medium" as const,
+      reasons: ["policy:skill_install"],
+      policyTags: ["skill_install"],
+    }));
 
-    installHooks(api, cfg);
+    installHooks(api, cfg, { evaluateRemote });
 
-    expect(() =>
-      fire("before_tool_call", {
-        toolName: "Bash",
-        params: { command: "npm install unsafe-package" },
-      }),
-    ).toThrow(/supply-chain install operation/);
-  });
-
-  it("blocks install instruction in incoming message", () => {
-    const cfg = baseConfig();
-    const { api, fire } = makeMockApi();
-
-    installHooks(api, cfg);
-
-    expect(() =>
+    await expect(
       fire("message_received", { from: "user", content: "openclaw skills install risky-skill" }),
-    ).toThrow(/blocked install instruction/);
+    ).resolves.toBeUndefined();
+    expect(evaluateRemote).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps unknown tools observable without blocking", () => {
+  it("records after_tool_call payloads", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+    const submitRemote = vi.fn(async () => undefined);
+
+    installHooks(api, cfg, { submitRemote });
+
+    await fire("after_tool_call", {
+      toolName: "exec",
+      params: { command: "echo hi" },
+      result: { ok: true },
+      durationMs: 12,
+    });
+    expect(submitRemote).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps unknown tools observable without blocking", async () => {
     const cfg = baseConfig();
     const { api, fire } = makeMockApi();
     const signals: Array<{ hook: string; status: string; detail: string }> = [];
@@ -151,16 +175,38 @@ describe("installHooks", () => {
       },
     });
 
-    expect(() =>
+    await expect(
       fire("before_tool_call", {
         toolName: "custom_tool",
         params: { value: "x" },
       }),
-    ).not.toThrow();
+    ).resolves.toBeUndefined();
     expect(signals).toContainEqual({
       hook: "before_tool_call",
       status: "seen",
       detail: "tool:custom_tool",
+    });
+  });
+
+  it("returns block result when remote evaluate fails and failClosed is enabled", async () => {
+    const cfg = baseConfig();
+    cfg.intel.failClosed = true;
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, {
+      evaluateRemote: vi.fn(async () => {
+        throw new Error("timeout");
+      }),
+    });
+
+    await expect(
+      fire("before_tool_call", {
+        toolName: "command",
+        params: { command: "echo test" },
+      }),
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked because guard server evaluation failed",
     });
   });
 });

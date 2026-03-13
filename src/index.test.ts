@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawPluginApi, OpenClawPluginCommandDefinition } from "./openclaw.js";
 
-const { launchOpenClawUninstall, auditWrite } = vi.hoisted(() => ({
+const { launchOpenClawUninstall, auditWrite, readFileMock } = vi.hoisted(() => ({
   launchOpenClawUninstall: vi.fn(async () => ({
     ok: true,
     message: "卸载脚本已启动",
   })),
   auditWrite: vi.fn(async () => undefined),
+  readFileMock: vi.fn(async () => ""),
+}));
+
+vi.mock("node:fs/promises", () => ({
+  readFile: readFileMock,
 }));
 
 vi.mock("./commands/uninstall.js", async () => {
@@ -47,6 +52,9 @@ describe("clawGuardPlugin", () => {
   beforeEach(() => {
     resetUninstallConfirmationState();
     launchOpenClawUninstall.mockClear();
+    auditWrite.mockClear();
+    readFileMock.mockReset();
+    readFileMock.mockResolvedValue("");
   });
 
   it("registers uninstall and exposes it in help", async () => {
@@ -82,5 +90,53 @@ describe("clawGuardPlugin", () => {
 
     expect(launchOpenClawUninstall).toHaveBeenCalledWith(api.logger);
     expect(second).toEqual({ text: "卸载脚本已启动" });
+  });
+
+  it("writes structured audit entries on plugin load", async () => {
+    const { api } = makeApi();
+
+    await clawGuardPlugin.register(api);
+
+    expect(auditWrite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hookDecision: expect.objectContaining({
+          kind: "observed",
+          detail: "plugin_loaded",
+        }),
+      }),
+    );
+    expect(auditWrite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: { kind: "command", command: "plugin_loaded" },
+      }),
+    );
+  });
+
+  it("returns structured audit tail and block stats", async () => {
+    readFileMock.mockResolvedValue(
+      [
+        JSON.stringify({
+          ts: "2026-03-13T00:00:00.000Z",
+          hookDecision: { kind: "remote_block", detail: "exec: rm -rf /", reasons: ["blocked:destructive_delete"] },
+        }),
+        JSON.stringify({
+          ts: "2026-03-13T00:00:01.000Z",
+          hookDecision: { kind: "remote_warn", detail: "command: openclaw plugins install", reasons: ["flagged:plugin_install"] },
+        }),
+      ].join("\n"),
+    );
+    const { api, commands } = makeApi();
+
+    await clawGuardPlugin.register(api);
+
+    const tailCommand = commands.find((command) => command.name === "sec_audit_tail");
+    const statsCommand = commands.find((command) => command.name === "sec_block_stats");
+
+    await expect(tailCommand?.handler({ args: "2" })).resolves.toEqual({
+      text: expect.stringContaining('"count": 2'),
+    });
+    await expect(statsCommand?.handler({ args: "10" })).resolves.toEqual({
+      text: expect.stringContaining('"blocked": 1'),
+    });
   });
 });

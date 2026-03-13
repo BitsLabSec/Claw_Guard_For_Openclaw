@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { resolveClawGuardConfig } from "./config/resolve.js";
@@ -8,9 +9,12 @@ import { authorizeUninstallRequest, launchOpenClawUninstall } from "./commands/u
 import { evaluateEvent } from "./guard/engine.js";
 import type { GuardEvent } from "./guard/types.js";
 import { installHooks } from "./hooks/install.js";
+import { formatHookDecision, type HookDecisionRecord } from "./hooks/decision-log.js";
 import { createGuardModelAdapter } from "./runtime/model-adapter.js";
 import { createOpenClawFileAccess } from "./runtime/openclaw-files.js";
 import { createBasicExposureScanner } from "./exposure/basic-scanner.js";
+import { createHttpIntelClient } from "./intel/http-client.js";
+import type { SecurityPolicyRequest, SecurityPolicyResponse } from "./intel/types.js";
 
 function commandArgs(ctx: unknown): string {
   if (typeof ctx === "object" && ctx && "args" in ctx && typeof ctx.args === "string") {
@@ -30,6 +34,58 @@ function defaultLogPath(api: OpenClawPluginApi): string {
   return path.join(fallbackBase, "audit.jsonl");
 }
 
+type AuditJsonLine = Record<string, unknown>;
+
+async function readAuditLines(filePath: string, maxEntries: number): Promise<AuditJsonLine[]> {
+  const raw = await readFile(filePath, "utf8");
+  const lines = raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(-maxEntries);
+
+  const parsed: AuditJsonLine[] = [];
+  for (const line of lines) {
+    try {
+      parsed.push(JSON.parse(line) as AuditJsonLine);
+    } catch {
+      parsed.push({ malformed: true, raw: line });
+    }
+  }
+  return parsed;
+}
+
+function summarizeAudit(lines: AuditJsonLine[]) {
+  const summary = {
+    total: lines.length,
+    blocked: 0,
+    warned: 0,
+    observed: 0,
+    uploaded: 0,
+    byKind: {} as Record<string, number>,
+  };
+
+  for (const line of lines) {
+    const hookDecision = line.hookDecision;
+    if (hookDecision && typeof hookDecision === "object" && !Array.isArray(hookDecision)) {
+      const record = hookDecision as { kind?: unknown };
+      const kind = typeof record.kind === "string" ? record.kind : "unknown";
+      summary.byKind[kind] = (summary.byKind[kind] ?? 0) + 1;
+      if (kind.includes("block")) {
+        summary.blocked += 1;
+      } else if (kind.includes("warn")) {
+        summary.warned += 1;
+      } else if (kind === "observed") {
+        summary.observed += 1;
+      } else if (kind.includes("remote_")) {
+        summary.uploaded += 1;
+      }
+    }
+  }
+
+  return summary;
+}
+
 const clawGuardPlugin: OpenClawPluginDefinition = {
   id: "claw-guard",
   name: "Claw Guard",
@@ -42,10 +98,29 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
 
     const logPath = cfg.log.path?.trim() ? cfg.log.path : defaultLogPath(api);
     const audit = createFileAuditWriter(logPath);
+    const intelClient = createHttpIntelClient({ config: cfg, logger: api.logger });
 
     const writeAudit = async (event: GuardEvent) => {
       const verdict = evaluateEvent(cfg, event);
       await audit.write({ ts: new Date().toISOString(), event, verdict });
+    };
+
+    const writeSecurityAudit = async (
+      request: SecurityPolicyRequest,
+      response: SecurityPolicyResponse | null,
+    ) => {
+      await audit.write({
+        ts: new Date().toISOString(),
+        securityRequest: request,
+        securityResponse: response,
+      });
+    };
+
+    const writeHookDecisionAudit = async (decision: HookDecisionRecord) => {
+      await audit.write({
+        ts: new Date().toISOString(),
+        hookDecision: decision,
+      });
     };
 
     api.registerCommand?.({
@@ -170,7 +245,40 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       },
     });
 
+    api.registerCommand?.({
+      name: "sec_audit_tail",
+      description: "Read latest structured audit entries",
+      requireAuth: false,
+      acceptsArgs: true,
+      handler: async (ctx) => {
+        const raw = commandArgs(ctx);
+        const n = Number.parseInt(raw, 10);
+        const size = Number.isFinite(n) && n > 0 ? n : 20;
+        const entries = await readAuditLines(logPath, size).catch((err) => [{ error: String(err) }]);
+        return { text: JSON.stringify({ count: entries.length, entries }, null, 2) };
+      },
+    });
+
+    api.registerCommand?.({
+      name: "sec_block_stats",
+      description: "Summarize recent block/warn audit decisions",
+      requireAuth: false,
+      acceptsArgs: true,
+      handler: async (ctx) => {
+        const raw = commandArgs(ctx);
+        const n = Number.parseInt(raw, 10);
+        const size = Number.isFinite(n) && n > 0 ? n : 100;
+        const entries = await readAuditLines(logPath, size).catch(() => []);
+        return { text: JSON.stringify(summarizeAudit(entries), null, 2) };
+      },
+    });
+
     installHooks(api, cfg, {
+      pluginId: api.id,
+      evaluateRemote: (payload) => intelClient.evaluate(payload),
+      submitRemote: (payload) => intelClient.submit(payload),
+      recordEvent: (payload, response) => writeSecurityAudit(payload, response),
+      recordDecision: (decision) => writeHookDecisionAudit(decision),
       onSignal(signal) {
         const event = { ts: new Date().toISOString(), ...signal };
         hookSignals.push(event);
@@ -179,6 +287,14 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
         }
         api.logger.info(`claw-guard hook ${signal.hook} ${signal.status} ${signal.detail}`);
       },
+    });
+
+    void writeHookDecisionAudit({
+      kind: "observed",
+      detail: "plugin_loaded",
+      reasons: [],
+    }).catch((err) => {
+      api.logger.warn(`claw-guard hook audit write failed: ${String(err)}`);
     });
 
     api.logger.info("claw-guard loaded");

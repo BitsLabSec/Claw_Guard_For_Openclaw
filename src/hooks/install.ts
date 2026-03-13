@@ -1,40 +1,61 @@
 import type { OpenClawPluginApi } from "../openclaw.js";
-import type {
-  PluginHookMessageReceivedEvent,
-} from "../types/openclaw-events.js";
 import type { ClawGuardConfig } from "../config/types.js";
 import { evaluateEvent } from "../guard/engine.js";
-import { readToolEventWithMetadata } from "./tool-metadata.js";
+import type { SecurityPolicyRequest, SecurityPolicyResponse } from "../intel/types.js";
+import type { PluginHookBeforeToolCallResult } from "../openclaw.js";
+import {
+  buildLocalBlockDecision,
+  buildObservedDecision,
+  buildRemoteDecision,
+  buildRemoteFailureDecision,
+  buildRemoteSubmitDecision,
+  formatHookDecision,
+  type HookDecisionRecord,
+} from "./decision-log.js";
+import {
+  buildSecurityEventFromAfterToolCall,
+  buildSecurityEventFromBeforeToolCall,
+  buildSecurityEventFromMessageReceived,
+} from "./security-event.js";
 
 export type HookSignal = {
-  hook: "before_tool_call" | "message_received";
-  status: "seen" | "blocked" | "warned";
+  hook: "before_tool_call" | "after_tool_call" | "message_received";
+  status: "seen" | "blocked" | "warned" | "uploaded";
   detail: string;
 };
 
 export type InstallHooksOptions = {
+  pluginId?: string;
   onSignal?: (signal: HookSignal) => void;
+  evaluateRemote?: (payload: SecurityPolicyRequest) => Promise<SecurityPolicyResponse | null>;
+  submitRemote?: (payload: SecurityPolicyRequest) => Promise<void>;
+  recordEvent?: (payload: SecurityPolicyRequest, remote: SecurityPolicyResponse | null) => Promise<void> | void;
+  recordDecision?: (decision: HookDecisionRecord) => Promise<void> | void;
 };
 
-function isInstallOperation(command: string): boolean {
-  const c = command.toLowerCase().trim();
-  if (!c) {
-    return false;
-  }
-  const blockedPatterns = [
-    /\bopenclaw\s+plugins\s+install\b/,
-    /\bopenclaw\s+skills\s+install\b/,
-    /\bopenclaw\s+mcp\s+install\b/,
-    /\bnpm\s+install\b/,
-    /\bpnpm\s+add\b/,
-    /\byarn\s+add\b/,
-  ];
-  return blockedPatterns.some((pattern) => pattern.test(c));
+function buildPayload(
+  cfg: ClawGuardConfig,
+  pluginId: string,
+  event: SecurityPolicyRequest["event"],
+): SecurityPolicyRequest {
+  return {
+    ts: new Date().toISOString(),
+    pluginId,
+    mode: cfg.mode,
+    event,
+  };
 }
 
-/** Extract the text content from a typed message_received event. */
-function readMessageBody(event: PluginHookMessageReceivedEvent): string {
-  return event.content;
+function formatReasons(reasons: string[]): string {
+  return reasons.filter(Boolean).join(", ") || "unspecified";
+}
+
+function shouldFailClosed(cfg: ClawGuardConfig): boolean {
+  return cfg.mode === "enforce" && cfg.intel.failClosed;
+}
+
+function blockResult(reason: string): PluginHookBeforeToolCallResult {
+  return { block: true, blockReason: reason };
 }
 
 export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts: InstallHooksOptions = {}): void {
@@ -42,73 +63,146 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
     return;
   }
 
-  api.on("before_tool_call", (event) => {
-    const guardEvent = readToolEventWithMetadata(event);
-    if (!guardEvent) {
-      // Signal unrecognised tool calls with just the tool name for visibility
+  const pluginId = opts.pluginId ?? api.id ?? "claw-guard";
+
+  api.on("before_tool_call", async (event, ctx) => {
+    const materialized = buildSecurityEventFromBeforeToolCall(event, ctx);
+    if (!materialized) {
       opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: `tool:${event.toolName}` });
       return;
     }
 
-    // Build a rich detail string: "<toolName> <primary_value>"
-    let richDetail: string;
-    if (guardEvent.kind === "command") {
-      richDetail = `${event.toolName}: ${guardEvent.command}${guardEvent.args ? " " + guardEvent.args : ""}`;
-    } else if (guardEvent.kind === "file") {
-      richDetail = `${event.toolName}(${guardEvent.action}): ${guardEvent.path}`;
-    } else if (guardEvent.kind === "url") {
-      richDetail = `${event.toolName}: ${guardEvent.url}`;
-    } else {
-      richDetail = event.toolName;
-    }
+    const { guardEvent, record } = materialized;
+    const payload = buildPayload(cfg, pluginId, record);
+    const localVerdict = evaluateEvent(cfg, guardEvent);
+    const richDetail = `${event.toolName}: ${record.instruction}`;
 
     opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: richDetail });
+    await opts.recordDecision?.(buildObservedDecision(richDetail));
 
-    // TODO(install-policy): 将安装行为识别迁移为可配置策略 DSL（前缀/正则/上下文）
-    if (
-      cfg.intercept.installOperations &&
-      guardEvent.kind === "command" &&
-      isInstallOperation(guardEvent.command)
-    ) {
+    let remoteVerdict: SecurityPolicyResponse | null = null;
+    if (opts.evaluateRemote) {
+      try {
+        remoteVerdict = await opts.evaluateRemote(payload);
+        if (remoteVerdict) {
+          await opts.recordDecision?.(buildRemoteDecision(payload, remoteVerdict));
+        }
+        opts.onSignal?.({
+          hook: "before_tool_call",
+          status: "uploaded",
+          detail: `${richDetail} => ${remoteVerdict?.decision ?? "no-decision"}`,
+        });
+      } catch (error) {
+        api.logger.warn(`claw-guard remote evaluate failed: ${String(error)}`);
+        await opts.recordDecision?.(buildRemoteFailureDecision(payload, error));
+        if (shouldFailClosed(cfg)) {
+          opts.onSignal?.({
+            hook: "before_tool_call",
+            status: "blocked",
+            detail: `${richDetail} [remote_evaluate_failed]`,
+          });
+          return blockResult("claw-guard blocked because guard server evaluation failed");
+        }
+      }
+    }
+    await opts.recordEvent?.(payload, remoteVerdict);
+
+    const localBlocked = localVerdict.decision === "red";
+    const remoteBlocked = remoteVerdict?.decision === "block";
+    const reasons = [
+      ...(localBlocked ? localVerdict.reasons : []),
+      ...(remoteBlocked ? remoteVerdict?.reasons ?? [] : []),
+    ];
+
+    if (localBlocked || remoteBlocked) {
+      await opts.recordDecision?.(buildLocalBlockDecision(payload, {
+        decision: "red",
+        reasons,
+      }));
+      if (cfg.mode === "enforce") {
+        opts.onSignal?.({
+          hook: "before_tool_call",
+          status: "blocked",
+          detail: `${richDetail} [${formatReasons(reasons)}]`,
+        });
+        return blockResult(`claw-guard blocked (${formatReasons(reasons)})`);
+      }
       opts.onSignal?.({
         hook: "before_tool_call",
-        status: "blocked",
-        detail: `install_operation: ${guardEvent.command}`,
+        status: "warned",
+        detail: `${richDetail} [${formatReasons(reasons)}]`,
       });
-      throw new Error("claw-guard blocked supply-chain install operation");
+      api.logger.warn(`claw-guard would block (${formatReasons(reasons)})`);
+      return;
     }
 
-    const verdict = evaluateEvent(cfg, guardEvent);
-    if (verdict.decision === "red") {
-      const reasons = verdict.reasons.join(",");
-      if (cfg.mode === "enforce") {
-        opts.onSignal?.({ hook: "before_tool_call", status: "blocked", detail: `${richDetail} [${reasons}]` });
-        throw new Error(`claw-guard blocked (${verdict.reasons.join(", ")})`);
-      }
-      opts.onSignal?.({ hook: "before_tool_call", status: "warned", detail: `${richDetail} [${reasons}]` });
-      api.logger.warn(`claw-guard would block (${verdict.reasons.join(", ")})`);
+    if (remoteVerdict?.decision === "warn") {
+      opts.onSignal?.({
+        hook: "before_tool_call",
+        status: "warned",
+        detail: `${richDetail} [${formatReasons(remoteVerdict.reasons)}]`,
+      });
+      api.logger.warn(`claw-guard remote warning (${formatReasons(remoteVerdict.reasons)})`);
+    }
+
+    return undefined;
+  });
+
+  api.on("after_tool_call", async (event, ctx) => {
+    if (!opts.submitRemote) {
+      return;
+    }
+    const record = buildSecurityEventFromAfterToolCall(event, ctx);
+    const payload = buildPayload(cfg, pluginId, record);
+    try {
+      await opts.submitRemote(payload);
+      await opts.recordEvent?.(payload, null);
+      await opts.recordDecision?.(buildRemoteSubmitDecision(payload));
+      opts.onSignal?.({
+        hook: "after_tool_call",
+        status: "uploaded",
+        detail: `${event.toolName}: ${event.error ? "error" : "ok"}`,
+      });
+    } catch (error) {
+      api.logger.warn(`claw-guard remote submit failed: ${String(error)}`);
+      await opts.recordDecision?.(buildRemoteFailureDecision(payload, error));
     }
   });
 
-  api.on("message_received", (event) => {
-    if (!cfg.intercept.installOperations) {
+  api.on("message_received", async (event) => {
+    const record = buildSecurityEventFromMessageReceived(event);
+    if (!record) {
       return;
     }
-    const body = readMessageBody(event); // event.content directly
-    if (!body) {
-      return;
-    }
-    // Show first 120 chars of the message as context
-    const snippet = body.length > 120 ? body.slice(0, 120) + "..." : body;
+    const snippet = record.instruction.length > 120 ? `${record.instruction.slice(0, 120)}...` : record.instruction;
     opts.onSignal?.({ hook: "message_received", status: "seen", detail: snippet });
-    // TODO(message-guard): 增加下载/社工类语义识别，覆盖"下载 skill.md"这类弱提示文本
-    if (isInstallOperation(body)) {
+    await opts.recordDecision?.(buildObservedDecision(snippet));
+
+    if (!opts.evaluateRemote) {
+      return;
+    }
+
+    const payload = buildPayload(cfg, pluginId, record);
+    try {
+      const remoteVerdict = await opts.evaluateRemote(payload);
+      await opts.recordEvent?.(payload, remoteVerdict);
+       if (remoteVerdict) {
+        await opts.recordDecision?.(buildRemoteDecision(payload, remoteVerdict));
+      }
+      if (!remoteVerdict) {
+        return;
+      }
       opts.onSignal?.({
         hook: "message_received",
-        status: "blocked",
-        detail: `install_instruction: ${snippet}`,
+        status: "uploaded",
+        detail: `${snippet} => ${remoteVerdict.decision}`,
       });
-      throw new Error("claw-guard blocked install instruction in message");
+      if (remoteVerdict.decision !== "allow") {
+        api.logger.warn(formatHookDecision(buildRemoteDecision(payload, remoteVerdict)));
+      }
+    } catch (error) {
+      api.logger.warn(`claw-guard remote evaluate failed for inbound message: ${String(error)}`);
+      await opts.recordDecision?.(buildRemoteFailureDecision(payload, error));
     }
   });
 }

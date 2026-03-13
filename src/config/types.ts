@@ -25,6 +25,9 @@ export type ClawGuardConfig = {
   intel: {
     uploadEnabled: boolean;
     endpoint?: string;
+    apiKey?: string;
+    timeoutMs: number;
+    failClosed: boolean;
   };
   rules: {
     allow: ClawGuardRuleList;

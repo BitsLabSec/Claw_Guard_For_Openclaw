@@ -27,6 +27,23 @@ export type PluginHookBeforeToolCallEvent = {
   toolCallId?: string;
 };
 
+export type PluginHookBeforeToolCallResult = {
+  params?: Record<string, unknown>;
+  block?: boolean;
+  blockReason?: string;
+};
+
+/** Fired after a tool invocation finishes. */
+export type PluginHookAfterToolCallEvent = {
+  toolName: string;
+  params: Record<string, unknown>;
+  runId?: string;
+  toolCallId?: string;
+  result?: unknown;
+  error?: string;
+  durationMs?: number;
+};
+
 /** Optional context object passed as the second argument to typed hook handlers. */
 export type PluginHookToolContext = {
   agentId?: string;
