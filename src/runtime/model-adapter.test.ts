@@ -13,7 +13,7 @@ function baseConfig(): ClawGuardConfig {
     log: {},
     openclaw: {},
     model: {},
-    intel: { uploadEnabled: false },
+    intel: { uploadEnabled: false, timeoutMs: 2000, failClosed: false },
     rules: {
       allow: { commands: [], paths: [], urls: [] },
       deny: { commands: [], paths: [], urls: [] },

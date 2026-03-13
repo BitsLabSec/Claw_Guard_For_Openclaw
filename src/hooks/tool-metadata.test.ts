@@ -44,6 +44,12 @@ describe("readToolEventWithMetadata", () => {
         params: { path: "/workspace/a.ts" },
       }),
     ).toEqual({ kind: "file", action: "write", path: "/workspace/a.ts" });
+    expect(
+      readToolEventWithMetadata({
+        toolName: "apply_patch",
+        params: { path: "/workspace/a.ts" },
+      }),
+    ).toEqual({ kind: "file", action: "write", path: "/workspace/a.ts" });
   });
 
   it("maps legacy file tools", () => {

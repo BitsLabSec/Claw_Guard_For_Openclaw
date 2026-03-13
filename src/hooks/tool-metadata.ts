@@ -53,6 +53,11 @@ const TOOL_METADATA: Record<string, ToolMetadata> = {
     action: "write",
     pathPaths: ["path"],
   },
+  apply_patch: {
+    kind: "file",
+    action: "write",
+    pathPaths: ["path"],
+  },
   delete_file: {
     kind: "file",
     action: "delete",

@@ -104,6 +104,12 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
       uploadEnabled: typeof intel.uploadEnabled === "boolean" ? intel.uploadEnabled : false,
       endpoint:
         typeof intel.endpoint === "string" && intel.endpoint.trim() ? intel.endpoint.trim() : undefined,
+      apiKey: typeof intel.apiKey === "string" && intel.apiKey.trim() ? intel.apiKey.trim() : undefined,
+      timeoutMs:
+        typeof intel.timeoutMs === "number" && Number.isFinite(intel.timeoutMs) && intel.timeoutMs > 0
+          ? intel.timeoutMs
+          : 2000,
+      failClosed: typeof intel.failClosed === "boolean" ? intel.failClosed : false,
     },
     rules: {
       allow: resolveRuleList(rules.allow),

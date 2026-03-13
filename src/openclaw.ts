@@ -1,12 +1,16 @@
 import type {
+  PluginHookAfterToolCallEvent,
   PluginHookBeforeToolCallEvent,
+  PluginHookBeforeToolCallResult,
   PluginHookMessageReceivedEvent,
   PluginHookToolContext,
 } from "./types/openclaw-events.js";
 
 // Re-export so callers only need to import from one place.
 export type {
+  PluginHookAfterToolCallEvent,
   PluginHookBeforeToolCallEvent,
+  PluginHookBeforeToolCallResult,
   PluginHookMessageReceivedEvent,
   PluginHookToolContext,
 };
@@ -80,7 +84,15 @@ export type OpenClawPluginRuntime = {
 export type OpenClawPluginOnFn = {
   (
     hookName: "before_tool_call",
-    handler: (event: PluginHookBeforeToolCallEvent, ctx: PluginHookToolContext) => unknown,
+    handler: (
+      event: PluginHookBeforeToolCallEvent,
+      ctx: PluginHookToolContext,
+    ) => PluginHookBeforeToolCallResult | Promise<PluginHookBeforeToolCallResult | void> | void,
+    opts?: unknown,
+  ): void;
+  (
+    hookName: "after_tool_call",
+    handler: (event: PluginHookAfterToolCallEvent, ctx: PluginHookToolContext) => unknown,
     opts?: unknown,
   ): void;
   (

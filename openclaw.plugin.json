@@ -68,7 +68,10 @@
         "additionalProperties": false,
         "properties": {
           "uploadEnabled": { "type": "boolean", "default": false },
-          "endpoint": { "type": "string" }
+          "endpoint": { "type": "string" },
+          "apiKey": { "type": "string" },
+          "timeoutMs": { "type": "number", "default": 2000 },
+          "failClosed": { "type": "boolean", "default": false }
         }
       },
       "rules": {
@@ -112,7 +115,10 @@
     "openclaw.logPath": { "label": "OpenClaw Log Path", "advanced": true },
     "model.provider": { "label": "Security Model Provider", "advanced": true },
     "intel.uploadEnabled": { "label": "Upload Telemetry", "advanced": true },
-    "intel.endpoint": { "label": "Bitslab Endpoint", "advanced": true },
+    "intel.endpoint": { "label": "Guard Server Endpoint", "advanced": true },
+    "intel.apiKey": { "label": "Guard Server API Key", "advanced": true, "sensitive": true },
+    "intel.timeoutMs": { "label": "Guard Timeout (ms)", "advanced": true },
+    "intel.failClosed": { "label": "Fail Closed On Upload Error", "advanced": true },
     "rules.allow.commands": { "label": "Allowlisted Commands", "advanced": true },
     "rules.allow.paths": { "label": "Allowlisted Paths", "advanced": true },
     "rules.allow.urls": { "label": "Allowlisted URLs", "advanced": true },

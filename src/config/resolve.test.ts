@@ -14,6 +14,8 @@ describe("resolveClawGuardConfig", () => {
     expect(cfg.intercept.installOperations).toBe(true);
     expect(cfg.model.provider).toBeUndefined();
     expect(cfg.intel.uploadEnabled).toBe(false);
+    expect(cfg.intel.timeoutMs).toBe(2000);
+    expect(cfg.intel.failClosed).toBe(false);
     expect(cfg.rules.allow.commands).toEqual([]);
     expect(cfg.rules.deny.urls).toEqual([]);
   });

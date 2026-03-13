@@ -9,7 +9,7 @@ import type {
   OpenClawPluginServiceContext,
 } from "./openclaw.js";
 
-const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite, checkForOpenClawUpdate } = vi.hoisted(() => ({
+const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite, checkForOpenClawUpdate, readFileMock } = vi.hoisted(() => ({
   launchOpenClawUninstall: vi.fn(async () => ({
     ok: true,
     message: "卸载脚本已启动",
@@ -36,7 +36,16 @@ const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite, checkForOpen
       channel: "stable",
     }),
   ),
+  readFileMock: vi.fn(async () => ""),
 }));
+
+vi.mock("node:fs/promises", async () => {
+  const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  return {
+    ...actual,
+    readFile: readFileMock,
+  };
+});
 
 vi.mock("./commands/uninstall.js", async () => {
   const actual = await vi.importActual<typeof import("./commands/uninstall.js")>("./commands/uninstall.js");
@@ -201,6 +210,9 @@ describe("clawGuardPlugin uninstall command", () => {
     resetUpgradeConfirmationState();
     launchOpenClawUninstall.mockClear();
     launchOpenClawUpgrade.mockClear();
+    auditWrite.mockClear();
+    readFileMock.mockReset();
+    readFileMock.mockResolvedValue("");
   });
 
   afterEach(() => {
@@ -237,6 +249,52 @@ describe("clawGuardPlugin uninstall command", () => {
 
     expect(launchOpenClawUninstall).toHaveBeenCalledWith(harness.api.logger);
     expect(second).toEqual({ text: "卸载脚本已启动" });
+  });
+
+  it("writes structured audit entries on plugin load", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    expect(auditWrite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hookDecision: expect.objectContaining({
+          kind: "observed",
+          detail: "plugin_loaded",
+        }),
+      }),
+    );
+    expect(auditWrite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: { kind: "command", command: "plugin_loaded" },
+      }),
+    );
+  });
+
+  it("returns structured audit tail and block stats", async () => {
+    readFileMock.mockResolvedValue(
+      [
+        JSON.stringify({
+          ts: "2026-03-13T00:00:00.000Z",
+          hookDecision: { kind: "remote_block", detail: "exec: rm -rf /", reasons: ["blocked:destructive_delete"] },
+        }),
+        JSON.stringify({
+          ts: "2026-03-13T00:00:01.000Z",
+          hookDecision: { kind: "remote_warn", detail: "command: openclaw plugins install", reasons: ["flagged:plugin_install"] },
+        }),
+      ].join("\n"),
+    );
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const tailCommand = harness.commandMap.get("sec_audit_tail");
+    const statsCommand = harness.commandMap.get("sec_block_stats");
+
+    await expect(tailCommand?.handler({ args: "2" })).resolves.toEqual({
+      text: expect.stringContaining('"count": 2'),
+    });
+    await expect(statsCommand?.handler({ args: "10" })).resolves.toEqual({
+      text: expect.stringContaining('"blocked": 1'),
+    });
   });
 });
 
@@ -453,20 +511,23 @@ describe("clawGuardPlugin emergency pause commands", () => {
     });
     clawGuardPlugin.register(harness.api);
 
-    expect(() =>
+    await expect(
       harness.runHook("before_tool_call", { toolName: "read", params: { path: "/tmp/a" } }),
-    ).toThrow(/paused: tool calls are blocked/);
-    expect(() =>
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard paused: tool calls are blocked",
+    });
+    await expect(
       harness.runHook("message_received", { from: "u1", content: "hello world" }),
-    ).toThrow(/paused: incoming messages are blocked/);
-    expect(() =>
+    ).rejects.toThrow(/paused: incoming messages are blocked/);
+    await expect(
       harness.runHook("message_received", { from: "u1", content: "/sec_resume" }),
-    ).not.toThrow();
-    expect(() =>
+    ).resolves.toBeUndefined();
+    await expect(
       harness.runHook("message_received", { from: "u1", content: "/sec_pause_status" }),
-    ).not.toThrow();
-    expect(() =>
+    ).resolves.toBeUndefined();
+    await expect(
       harness.runHook("message_received", { from: "u1", content: "/sec_claw_upgrade" }),
-    ).not.toThrow();
+    ).resolves.toBeUndefined();
   });
 });
