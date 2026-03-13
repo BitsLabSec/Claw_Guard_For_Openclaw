@@ -5,6 +5,7 @@ import { resolveClawGuardConfig } from "./config/resolve.js";
 import type { OpenClawPluginApi, OpenClawPluginDefinition } from "./openclaw.js";
 import { createFileAuditWriter } from "./audit/file-writer.js";
 import { buildHelpText } from "./commands/help-sec.js";
+import { authorizeUpgradeRequest, launchOpenClawUpgrade } from "./commands/upgrade.js";
 import { authorizeUninstallRequest, launchOpenClawUninstall } from "./commands/uninstall.js";
 import { evaluateEvent } from "./guard/engine.js";
 import type { GuardEvent } from "./guard/types.js";
@@ -70,6 +71,20 @@ async function resolvePauseSnapshotPath(api: OpenClawPluginApi): Promise<string>
     return path.join(stateDir, "claw-guard", PAUSE_SNAPSHOT_FILENAME);
   }
   return path.join(FALLBACK_STATE_DIR, PAUSE_SNAPSHOT_FILENAME);
+}
+
+async function resolveOpenClawConfigPath(
+  api: OpenClawPluginApi,
+  cfg: ReturnType<typeof resolveClawGuardConfig>,
+): Promise<string | undefined> {
+  if (cfg.openclaw.configPath) {
+    return cfg.openclaw.configPath;
+  }
+  if (api.runtime?.state?.resolveStateDir) {
+    const stateDir = await api.runtime.state.resolveStateDir({ ensure: false });
+    return path.join(stateDir, "..", "openclaw.json");
+  }
+  return undefined;
 }
 
 function readConfigPauseActive(config: unknown): boolean | null {
@@ -192,6 +207,25 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
           return { text: auth.message };
         }
         const result = await launchOpenClawUninstall(api.logger);
+        return { text: result.message };
+      },
+    });
+
+    api.registerCommand?.({
+      name: "sec_claw_upgrade",
+      description: "Upgrade OpenClaw and restart Gateway",
+      requireAuth: true,
+      acceptsArgs: true,
+      handler: async (ctx) => {
+        const auth = authorizeUpgradeRequest(commandArgs(ctx));
+        if (!auth.allowed) {
+          return { text: auth.message };
+        }
+        const result = await launchOpenClawUpgrade({
+          logger: api.logger,
+          configPath: await resolveOpenClawConfigPath(api, cfg),
+          target: auth.target,
+        });
         return { text: result.message };
       },
     });

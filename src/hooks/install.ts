@@ -6,7 +6,7 @@ import type { ClawGuardConfig } from "../config/types.js";
 import { evaluateEvent } from "../guard/engine.js";
 import { readToolEventWithMetadata } from "./tool-metadata.js";
 
-const PAUSE_ALLOWED_COMMANDS = new Set(["/sec_resume", "/sec_pause_status", "/help_sec"]);
+const PAUSE_ALLOWED_COMMANDS = new Set(["/sec_resume", "/sec_pause_status", "/sec_claw_upgrade", "/help_sec"]);
 
 export type HookSignal = {
   hook: "before_tool_call" | "message_received";

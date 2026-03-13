@@ -13,6 +13,8 @@ export function buildHelpText(cfg: ClawGuardConfig): string {
     "/help_sec",
     "/uninstall",
     "/uninstall confirm <token>",
+    "/sec_claw_upgrade",
+    "/sec_claw_upgrade confirm <token>",
     "/sec_runtime_status",
     "/sec_model_probe <text>",
     "/sec_log_tail [maxChars]",

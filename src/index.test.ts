@@ -4,10 +4,15 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawPluginApi, OpenClawPluginCommandDefinition } from "./openclaw.js";
 
-const { launchOpenClawUninstall, auditWrite } = vi.hoisted(() => ({
+const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite } = vi.hoisted(() => ({
   launchOpenClawUninstall: vi.fn(async () => ({
     ok: true,
     message: "卸载脚本已启动",
+  })),
+  launchOpenClawUpgrade: vi.fn(async () => ({
+    ok: true,
+    target: "latest",
+    message: "升级脚本已启动",
   })),
   auditWrite: vi.fn(async () => undefined),
 }));
@@ -17,6 +22,14 @@ vi.mock("./commands/uninstall.js", async () => {
   return {
     ...actual,
     launchOpenClawUninstall,
+  };
+});
+
+vi.mock("./commands/upgrade.js", async () => {
+  const actual = await vi.importActual<typeof import("./commands/upgrade.js")>("./commands/upgrade.js");
+  return {
+    ...actual,
+    launchOpenClawUpgrade,
   };
 });
 
@@ -50,6 +63,7 @@ vi.mock("./pause/process-kill.js", () => ({
 }));
 
 import clawGuardPlugin from "./index.js";
+import { resetUpgradeConfirmationState } from "./commands/upgrade.js";
 import { resetUninstallConfirmationState } from "./commands/uninstall.js";
 import { dispatchEmergencySignal } from "./pause/controller.js";
 import { terminateChildProcesses } from "./pause/process-kill.js";
@@ -130,7 +144,9 @@ async function createHarness(params: {
 describe("clawGuardPlugin uninstall command", () => {
   beforeEach(() => {
     resetUninstallConfirmationState();
+    resetUpgradeConfirmationState();
     launchOpenClawUninstall.mockClear();
+    launchOpenClawUpgrade.mockClear();
   });
 
   afterEach(() => {
@@ -167,6 +183,51 @@ describe("clawGuardPlugin uninstall command", () => {
 
     expect(launchOpenClawUninstall).toHaveBeenCalledWith(harness.api.logger);
     expect(second).toEqual({ text: "卸载脚本已启动" });
+  });
+});
+
+describe("clawGuardPlugin upgrade command", () => {
+  beforeEach(() => {
+    resetUpgradeConfirmationState();
+    launchOpenClawUpgrade.mockClear();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("registers upgrade and exposes it in help", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    expect(harness.commandMap.get("sec_claw_upgrade")?.requireAuth).toBe(true);
+
+    const helpCommand = harness.commandMap.get("help_sec");
+    expect(helpCommand).toBeDefined();
+    expect(readTextResult(helpCommand?.handler({}))).toContain("/sec_claw_upgrade");
+  });
+
+  it("requires confirmation before delegating upgrade to the launcher", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const upgradeCommand = harness.commandMap.get("sec_claw_upgrade");
+    expect(upgradeCommand).toBeDefined();
+
+    const first = await upgradeCommand?.handler({});
+    const firstText = readTextResult(first);
+    expect(firstText).toContain("/sec_claw_upgrade confirm ");
+    expect(launchOpenClawUpgrade).not.toHaveBeenCalled();
+
+    const token = String(firstText.match(/\/sec_claw_upgrade confirm (\S+)/)?.[1]);
+    const second = await upgradeCommand?.handler({ args: `confirm ${token}` });
+
+    expect(launchOpenClawUpgrade).toHaveBeenCalledWith({
+      logger: harness.api.logger,
+      configPath: expect.stringContaining("openclaw.json"),
+      target: "latest",
+    });
+    expect(second).toEqual({ text: "升级脚本已启动" });
   });
 });
 
@@ -309,6 +370,9 @@ describe("clawGuardPlugin emergency pause commands", () => {
     ).not.toThrow();
     expect(() =>
       harness.runHook("message_received", { from: "u1", content: "/sec_pause_status" }),
+    ).not.toThrow();
+    expect(() =>
+      harness.runHook("message_received", { from: "u1", content: "/sec_claw_upgrade" }),
     ).not.toThrow();
   });
 });
