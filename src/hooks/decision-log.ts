@@ -3,11 +3,11 @@ import type { SecurityPolicyRequest, SecurityPolicyResponse } from "../intel/typ
 
 export type HookDecisionKind =
   | "observed"
+  | "local_warn"
   | "local_block"
   | "remote_block"
   | "remote_warn"
   | "remote_uploaded"
-  | "remote_submit"
   | "remote_failure";
 
 export type HookDecisionRecord = {
@@ -45,6 +45,20 @@ export function buildLocalBlockDecision(
   };
 }
 
+export function buildLocalWarnDecision(
+  payload: SecurityPolicyRequest,
+  localVerdict: GuardVerdict,
+): HookDecisionRecord {
+  return {
+    kind: "local_warn",
+    detail: `${payload.event.toolName ?? payload.event.kind}: ${payload.event.instruction}`,
+    reasons: localVerdict.reasons,
+    instruction: payload.event.instruction,
+    toolName: payload.event.toolName,
+    source: payload.event.source,
+  };
+}
+
 export function buildRemoteDecision(
   payload: SecurityPolicyRequest,
   remoteVerdict: SecurityPolicyResponse,
@@ -59,17 +73,6 @@ export function buildRemoteDecision(
     kind,
     detail: `${payload.event.toolName ?? payload.event.kind}: ${payload.event.instruction}`,
     reasons: remoteVerdict.reasons,
-    instruction: payload.event.instruction,
-    toolName: payload.event.toolName,
-    source: payload.event.source,
-  };
-}
-
-export function buildRemoteSubmitDecision(payload: SecurityPolicyRequest): HookDecisionRecord {
-  return {
-    kind: "remote_submit",
-    detail: `${payload.event.toolName ?? payload.event.kind}: ${payload.event.instruction}`,
-    reasons: [],
     instruction: payload.event.instruction,
     toolName: payload.event.toolName,
     source: payload.event.source,

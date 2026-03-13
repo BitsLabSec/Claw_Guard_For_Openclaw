@@ -1,13 +1,9 @@
 import type { ClawGuardConfig } from "../config/types.js";
+import { evaluateCommandEvent } from "./evaluate-command.js";
+import { evaluateFileEvent } from "./evaluate-file.js";
+import { evaluateToolCallEvent } from "./evaluate-tool-call.js";
+import { evaluateUrlEvent } from "./evaluate-url.js";
 import type { GuardEvent, GuardVerdict } from "./types.js";
-
-function anyMatch(list: string[], candidate: string): boolean {
-  const c = candidate.trim();
-  if (!c) {
-    return false;
-  }
-  return list.some((entry) => entry === "*" || entry.trim() === c);
-}
 
 export function evaluateEvent(cfg: ClawGuardConfig, event: GuardEvent): GuardVerdict {
   if (!cfg.enabled) {
@@ -15,32 +11,20 @@ export function evaluateEvent(cfg: ClawGuardConfig, event: GuardEvent): GuardVer
   }
 
   if (event.kind === "command") {
-    if (anyMatch(cfg.rules.allow.commands, event.command)) {
-      return { decision: "green", reasons: ["allowlist:command"] };
-    }
-    if (anyMatch(cfg.rules.deny.commands, event.command)) {
-      return { decision: "red", reasons: ["denylist:command"] };
-    }
+    return evaluateCommandEvent(cfg, event) ?? { decision: "yellow", reasons: ["default"] };
   }
 
   if (event.kind === "file") {
-    if (anyMatch(cfg.rules.allow.paths, event.path)) {
-      return { decision: "green", reasons: ["allowlist:path"] };
-    }
-    if (anyMatch(cfg.rules.deny.paths, event.path)) {
-      return { decision: "red", reasons: ["denylist:path"] };
-    }
+    return evaluateFileEvent(cfg, event) ?? { decision: "yellow", reasons: ["default"] };
   }
 
   if (event.kind === "url") {
-    if (anyMatch(cfg.rules.allow.urls, event.url)) {
-      return { decision: "green", reasons: ["allowlist:url"] };
-    }
-    if (anyMatch(cfg.rules.deny.urls, event.url)) {
-      return { decision: "red", reasons: ["denylist:url"] };
-    }
+    return evaluateUrlEvent(cfg, event) ?? { decision: "yellow", reasons: ["default"] };
+  }
+
+  if (event.kind === "tool_call") {
+    return evaluateToolCallEvent(event) ?? { decision: "yellow", reasons: ["default"] };
   }
 
   return { decision: "yellow", reasons: ["default"] };
 }
-

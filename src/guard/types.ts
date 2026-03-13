@@ -8,5 +8,5 @@ export type GuardVerdict = {
 export type GuardEvent =
   | { kind: "command"; command: string; args?: string }
   | { kind: "file"; action: "read" | "write" | "delete"; path: string }
-  | { kind: "url"; url: string };
-
+  | { kind: "url"; url: string }
+  | { kind: "tool_call"; toolName: string; params: Record<string, unknown> };

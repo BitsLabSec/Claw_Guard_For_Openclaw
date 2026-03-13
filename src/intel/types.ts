@@ -1,4 +1,4 @@
-export type SecurityEventKind = "command" | "file" | "url" | "message" | "tool_result";
+export type SecurityEventKind = "command" | "file" | "url" | "tool_call" | "message";
 
 export type SecurityDecision = "allow" | "warn" | "block";
 
@@ -6,7 +6,7 @@ export type SecurityRisk = "low" | "medium" | "high";
 
 export type SecurityEventRecord = {
   kind: SecurityEventKind;
-  source: "before_tool_call" | "after_tool_call" | "message_received";
+  source: "before_tool_call" | "message_received";
   instruction: string;
   labels: string[];
   toolName?: string;

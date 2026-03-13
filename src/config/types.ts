@@ -10,6 +10,10 @@ export type ClawGuardRuleList = {
 export type ClawGuardConfig = {
   enabled: boolean;
   mode: ClawGuardMode;
+  notifications: {
+    channelWarningsEnabled: boolean;
+    defaultLocale?: string;
+  };
   autoUpgrade: {
     enabled: boolean;
     dailyTime?: string;

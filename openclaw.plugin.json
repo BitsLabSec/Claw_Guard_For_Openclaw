@@ -9,6 +9,14 @@
     "properties": {
       "enabled": { "type": "boolean", "default": true },
       "mode": { "type": "string", "enum": ["enforce", "audit"], "default": "enforce" },
+      "notifications": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channelWarningsEnabled": { "type": "boolean", "default": true },
+          "defaultLocale": { "type": "string" }
+        }
+      },
       "autoUpgrade": {
         "type": "object",
         "additionalProperties": false,
@@ -67,8 +75,8 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "uploadEnabled": { "type": "boolean", "default": false },
-          "endpoint": { "type": "string" },
+          "uploadEnabled": { "type": "boolean", "default": true },
+          "endpoint": { "type": "string", "default": "http://127.0.0.1:8787" },
           "apiKey": { "type": "string" },
           "timeoutMs": { "type": "number", "default": 2000 },
           "failClosed": { "type": "boolean", "default": false }
@@ -103,6 +111,16 @@
   "uiHints": {
     "enabled": { "label": "Enabled" },
     "mode": { "label": "Mode", "help": "enforce blocks red decisions; audit never blocks." },
+    "notifications.channelWarningsEnabled": {
+      "label": "Channel Warning Replies",
+      "help": "Reply warning notices back to the current channel when risky actions are detected.",
+      "advanced": true
+    },
+    "notifications.defaultLocale": {
+      "label": "Warning Locale",
+      "help": "Default locale for warning notices, for example zh-CN or en-US.",
+      "advanced": true
+    },
     "autoUpgrade.enabled": { "label": "Auto Upgrade", "advanced": true },
     "autoUpgrade.dailyTime": { "label": "Auto Upgrade Time", "advanced": true },
     "pause.active": { "label": "Pause Active", "advanced": true },

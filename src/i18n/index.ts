@@ -1,0 +1,92 @@
+import { deDECatalog } from "./locales/de-DE.js";
+import { enUSCatalog } from "./locales/en-US.js";
+import { esESCatalog } from "./locales/es-ES.js";
+import { frFRCatalog } from "./locales/fr-FR.js";
+import { jaJPCatalog } from "./locales/ja-JP.js";
+import { koKRCatalog } from "./locales/ko-KR.js";
+import { ruRUCatalog } from "./locales/ru-RU.js";
+import { zhCNCatalog } from "./locales/zh-CN.js";
+import type { GuardNoticeCatalog, GuardNoticeMessage, SupportedLocale } from "./types.js";
+
+const catalogs: Record<SupportedLocale, GuardNoticeCatalog> = {
+  "de-DE": deDECatalog,
+  "en-US": enUSCatalog,
+  "es-ES": esESCatalog,
+  "fr-FR": frFRCatalog,
+  "ja-JP": jaJPCatalog,
+  "ko-KR": koKRCatalog,
+  "ru-RU": ruRUCatalog,
+  "zh-CN": zhCNCatalog,
+};
+
+const languageFallbacks: Record<string, SupportedLocale> = {
+  de: "de-DE",
+  en: "en-US",
+  es: "es-ES",
+  fr: "fr-FR",
+  ja: "ja-JP",
+  ko: "ko-KR",
+  ru: "ru-RU",
+  zh: "zh-CN",
+};
+
+const phonePrefixLocales: Array<[string, SupportedLocale]> = [
+  ["+86", "zh-CN"],
+  ["+81", "ja-JP"],
+  ["+82", "ko-KR"],
+  ["+33", "fr-FR"],
+  ["+49", "de-DE"],
+  ["+34", "es-ES"],
+  ["+7", "ru-RU"],
+  ["+1", "en-US"],
+  ["+44", "en-US"],
+];
+
+function isSupportedLocale(value: string): value is SupportedLocale {
+  return value in catalogs;
+}
+
+function normalizeLocaleValue(value: string | undefined): SupportedLocale | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  if (isSupportedLocale(trimmed)) {
+    return trimmed;
+  }
+  const [language] = trimmed.split(/[-_]/, 1);
+  return language ? languageFallbacks[language.toLowerCase()] : undefined;
+}
+
+function inferLocaleFromRecipient(recipient: string | undefined): SupportedLocale | undefined {
+  const trimmed = recipient?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  for (const [prefix, locale] of phonePrefixLocales) {
+    if (trimmed.startsWith(prefix)) {
+      return locale;
+    }
+  }
+  return undefined;
+}
+
+export function resolveNoticeLocale(params: {
+  preferredLocale?: string;
+  recipient?: string;
+  envLocale?: string;
+}): SupportedLocale {
+  return (
+    normalizeLocaleValue(params.preferredLocale) ??
+    inferLocaleFromRecipient(params.recipient) ??
+    normalizeLocaleValue(params.envLocale) ??
+    "en-US"
+  );
+}
+
+export function formatGuardNotice(
+  locale: SupportedLocale,
+  message: GuardNoticeMessage,
+): string {
+  return catalogs[locale].formatGuardNotice(message);
+}

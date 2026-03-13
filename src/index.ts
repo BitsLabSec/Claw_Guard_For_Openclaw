@@ -736,7 +736,6 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       isPaused: () => pauseState.paused,
       pluginId: api.id,
       evaluateRemote: (payload) => intelClient.evaluate(payload),
-      submitRemote: (payload) => intelClient.submit(payload),
       recordEvent: (payload, response) => writeSecurityAudit(payload, response),
       recordDecision: (decision) => writeHookDecisionAudit(decision),
       onSignal(signal) {

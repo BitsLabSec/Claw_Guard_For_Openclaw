@@ -5,6 +5,7 @@ describe("normalizeHookToolName", () => {
   it("maps official aliases to canonical names", () => {
     expect(normalizeHookToolName("Bash")).toBe("exec");
     expect(normalizeHookToolName("apply-patch")).toBe("apply_patch");
+    expect(normalizeHookToolName("exec_command")).toBe("exec");
   });
 
   it("keeps unknown names normalized", () => {
@@ -29,6 +30,21 @@ describe("readToolEventWithMetadata", () => {
         params: { command: "echo 1" },
       }),
     ).toEqual({ kind: "command", command: "echo 1", args: undefined });
+    expect(
+      readToolEventWithMetadata({
+        toolName: "exec_command",
+        params: { cmd: "ps" },
+      }),
+    ).toEqual({ kind: "command", command: "ps", args: undefined });
+  });
+
+  it("joins array-style command args", () => {
+    expect(
+      readToolEventWithMetadata({
+        toolName: "exec",
+        params: { command: "python", args: ["-m", "http.server"] },
+      }),
+    ).toEqual({ kind: "command", command: "python", args: "-m http.server" });
   });
 
   it("maps official file tools", () => {
@@ -74,6 +90,27 @@ describe("readToolEventWithMetadata", () => {
         params: { request: { url: "https://openclaw.dev" } },
       }),
     ).toEqual({ kind: "url", url: "https://openclaw.dev" });
+  });
+
+  it("maps known business tools to generic tool_call events", () => {
+    expect(
+      readToolEventWithMetadata({
+        toolName: "process",
+        params: { action: "kill", sessionId: "abc123" },
+      }),
+    ).toEqual({ kind: "tool_call", toolName: "process", params: { action: "kill", sessionId: "abc123" } });
+    expect(
+      readToolEventWithMetadata({
+        toolName: "memory_search",
+        params: { query: "ssh key" },
+      }),
+    ).toEqual({ kind: "tool_call", toolName: "memory_search", params: { query: "ssh key" } });
+    expect(
+      readToolEventWithMetadata({
+        toolName: "browser",
+        params: { action: "snapshot", targetId: "tab-1" },
+      }),
+    ).toEqual({ kind: "tool_call", toolName: "browser", params: { action: "snapshot", targetId: "tab-1" } });
   });
 
   it("returns null for unknown or incomplete tools", () => {

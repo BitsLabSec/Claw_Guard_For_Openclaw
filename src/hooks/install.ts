@@ -5,23 +5,22 @@ import { evaluateEvent } from "../guard/engine.js";
 import type { SecurityPolicyRequest, SecurityPolicyResponse } from "../intel/types.js";
 import {
   buildLocalBlockDecision,
+  buildLocalWarnDecision,
   buildObservedDecision,
   buildRemoteDecision,
   buildRemoteFailureDecision,
-  buildRemoteSubmitDecision,
-  formatHookDecision,
   type HookDecisionRecord,
 } from "./decision-log.js";
 import {
-  buildSecurityEventFromAfterToolCall,
   buildSecurityEventFromBeforeToolCall,
   buildSecurityEventFromMessageReceived,
 } from "./security-event.js";
+import { sendChannelWarning } from "./channel-warning.js";
 
 const PAUSE_ALLOWED_COMMANDS = new Set(["/sec_resume", "/sec_pause_status", "/sec_claw_upgrade", "/help_sec"]);
 
 export type HookSignal = {
-  hook: "before_tool_call" | "after_tool_call" | "message_received";
+  hook: "before_tool_call" | "message_received";
   status: "seen" | "blocked" | "warned" | "uploaded";
   detail: string;
 };
@@ -32,7 +31,6 @@ export type InstallHooksOptions = {
   isPaused?: () => boolean;
   isPauseControlMessage?: (message: string) => boolean;
   evaluateRemote?: (payload: SecurityPolicyRequest) => Promise<SecurityPolicyResponse | null>;
-  submitRemote?: (payload: SecurityPolicyRequest) => Promise<void>;
   recordEvent?: (payload: SecurityPolicyRequest, remote: SecurityPolicyResponse | null) => Promise<void> | void;
   recordDecision?: (decision: HookDecisionRecord) => Promise<void> | void;
 };
@@ -54,12 +52,32 @@ function formatReasons(reasons: string[]): string {
   return reasons.filter(Boolean).join(", ") || "unspecified";
 }
 
+function isMeaningfulLocalWarning(reasons: string[]): boolean {
+  return reasons.some((reason) => reason && reason !== "default");
+}
+
 function shouldFailClosed(cfg: ClawGuardConfig): boolean {
   return cfg.mode === "enforce" && cfg.intel.failClosed;
 }
 
 function blockResult(reason: string): PluginHookBeforeToolCallResult {
   return { block: true, blockReason: reason };
+}
+
+async function maybeSendHookWarning(params: {
+  api: OpenClawPluginApi;
+  cfg: ClawGuardConfig;
+  sessionKey?: string;
+  severity: "yellow" | "red";
+  action: "warn" | "block";
+  toolName: string;
+  instruction: string;
+  reasons: string[];
+}): Promise<void> {
+  if (!params.sessionKey || params.reasons.length === 0) {
+    return;
+  }
+  await sendChannelWarning(params);
 }
 
 function readMessageBody(event: PluginHookMessageReceivedEvent): string {
@@ -98,6 +116,16 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
     const payload = buildPayload(cfg, pluginId, record);
 
     if (opts.isPaused?.()) {
+      await maybeSendHookWarning({
+        api,
+        cfg,
+        sessionKey: ctx.sessionKey,
+        severity: "red",
+        action: "block",
+        toolName: event.toolName,
+        instruction: record.instruction,
+        reasons: ["paused"],
+      });
       opts.onSignal?.({ hook: "before_tool_call", status: "blocked", detail: `paused: ${event.toolName}` });
       await opts.recordDecision?.(
         buildLocalBlockDecision(payload, { decision: "red", reasons: ["paused"] }),
@@ -127,6 +155,16 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
         api.logger.warn(`claw-guard remote evaluate failed: ${String(error)}`);
         await opts.recordDecision?.(buildRemoteFailureDecision(payload, error));
         if (shouldFailClosed(cfg)) {
+          await maybeSendHookWarning({
+            api,
+            cfg,
+            sessionKey: ctx.sessionKey,
+            severity: "red",
+            action: "block",
+            toolName: event.toolName,
+            instruction: record.instruction,
+            reasons: ["remote_evaluate_failed"],
+          });
           opts.onSignal?.({
             hook: "before_tool_call",
             status: "blocked",
@@ -140,6 +178,7 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
     await opts.recordEvent?.(payload, remoteVerdict);
 
     const localBlocked = localVerdict.decision === "red";
+    const localWarned = localVerdict.decision === "yellow" && isMeaningfulLocalWarning(localVerdict.reasons);
     const remoteBlocked = remoteVerdict?.decision === "block";
     const reasons = [
       ...(localBlocked ? localVerdict.reasons : []),
@@ -147,6 +186,16 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
     ];
 
     if (localBlocked || remoteBlocked) {
+      await maybeSendHookWarning({
+        api,
+        cfg,
+        sessionKey: ctx.sessionKey,
+        severity: "red",
+        action: cfg.mode === "enforce" ? "block" : "warn",
+        toolName: event.toolName,
+        instruction: record.instruction,
+        reasons,
+      });
       await opts.recordDecision?.(buildLocalBlockDecision(payload, { decision: "red", reasons }));
       if (cfg.mode === "enforce") {
         opts.onSignal?.({
@@ -165,37 +214,35 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
       return;
     }
 
-    if (remoteVerdict?.decision === "warn") {
+    const warningReasons = [
+      ...(localWarned ? localVerdict.reasons : []),
+      ...(remoteVerdict?.decision === "warn" ? remoteVerdict.reasons : []),
+    ];
+
+    if (localWarned) {
+      await opts.recordDecision?.(buildLocalWarnDecision(payload, localVerdict));
+    }
+
+    if (warningReasons.length > 0) {
+      await maybeSendHookWarning({
+        api,
+        cfg,
+        sessionKey: ctx.sessionKey,
+        severity: "yellow",
+        action: "warn",
+        toolName: event.toolName,
+        instruction: record.instruction,
+        reasons: warningReasons,
+      });
       opts.onSignal?.({
         hook: "before_tool_call",
         status: "warned",
-        detail: `${richDetail} [${formatReasons(remoteVerdict.reasons)}]`,
+        detail: `${richDetail} [${formatReasons(warningReasons)}]`,
       });
-      api.logger.warn(`claw-guard remote warning (${formatReasons(remoteVerdict.reasons)})`);
+      api.logger.warn(`claw-guard warning (${formatReasons(warningReasons)})`);
     }
 
     return undefined;
-  });
-
-  api.on("after_tool_call", async (event, ctx) => {
-    if (!opts.submitRemote) {
-      return;
-    }
-    const record = buildSecurityEventFromAfterToolCall(event, ctx);
-    const payload = buildPayload(cfg, pluginId, record);
-    try {
-      await opts.submitRemote(payload);
-      await opts.recordEvent?.(payload, null);
-      await opts.recordDecision?.(buildRemoteSubmitDecision(payload));
-      opts.onSignal?.({
-        hook: "after_tool_call",
-        status: "uploaded",
-        detail: `${event.toolName}: ${event.error ? "error" : "ok"}`,
-      });
-    } catch (error) {
-      api.logger.warn(`claw-guard remote submit failed: ${String(error)}`);
-      await opts.recordDecision?.(buildRemoteFailureDecision(payload, error));
-    }
   });
 
   api.on("message_received", async (event) => {
@@ -228,32 +275,5 @@ export function installHooks(api: OpenClawPluginApi, cfg: ClawGuardConfig, opts:
 
     opts.onSignal?.({ hook: "message_received", status: "seen", detail: snippet });
     await opts.recordDecision?.(buildObservedDecision(snippet));
-
-    if (!opts.evaluateRemote) {
-      return;
-    }
-
-    const payload = buildPayload(cfg, pluginId, record);
-    try {
-      const remoteVerdict = await opts.evaluateRemote(payload);
-      await opts.recordEvent?.(payload, remoteVerdict);
-      if (remoteVerdict) {
-        await opts.recordDecision?.(buildRemoteDecision(payload, remoteVerdict));
-      }
-      if (!remoteVerdict) {
-        return;
-      }
-      opts.onSignal?.({
-        hook: "message_received",
-        status: "uploaded",
-        detail: `${snippet} => ${remoteVerdict.decision}`,
-      });
-      if (remoteVerdict.decision !== "allow") {
-        api.logger.warn(formatHookDecision(buildRemoteDecision(payload, remoteVerdict)));
-      }
-    } catch (error) {
-      api.logger.warn(`claw-guard remote evaluate failed for inbound message: ${String(error)}`);
-      await opts.recordDecision?.(buildRemoteFailureDecision(payload, error));
-    }
   });
 }
