@@ -2,6 +2,7 @@ import type { SupportedLocale } from "./types.js";
 
 export type DashboardMessages = {
   lang: string;
+  locale: SupportedLocale;
   title: string;
   heroEyebrow: string;
   heroTitle: string;
@@ -16,6 +17,7 @@ export type DashboardMessages = {
   diagnostics: string;
   showDiagnostics: string;
   hideDiagnostics: string;
+  language: string;
   actions: string;
   latestAction: string;
   latestScans: string;
@@ -71,6 +73,7 @@ export type DashboardMessages = {
 
 const enUS: DashboardMessages = {
   lang: "en",
+  locale: "en-US",
   title: "Claw Guard",
   heroEyebrow: "Claw Guard dashboard prototype",
   heroTitle: "Security state inside the same OpenClaw gateway.",
@@ -86,6 +89,7 @@ const enUS: DashboardMessages = {
   diagnostics: "Diagnostics",
   showDiagnostics: "Show diagnostics",
   hideDiagnostics: "Hide diagnostics",
+  language: "Language",
   actions: "Actions",
   latestAction: "Latest action result",
   latestScans: "Latest scans",
@@ -141,6 +145,7 @@ const enUS: DashboardMessages = {
 
 const zhCN: DashboardMessages = {
   lang: "zh-CN",
+  locale: "zh-CN",
   title: "Claw Guard",
   heroEyebrow: "Claw Guard 页面原型",
   heroTitle: "在同一个 OpenClaw gateway 中查看安全状态。",
@@ -156,6 +161,7 @@ const zhCN: DashboardMessages = {
   diagnostics: "诊断信息",
   showDiagnostics: "显示诊断信息",
   hideDiagnostics: "隐藏诊断信息",
+  language: "界面语言",
   actions: "操作",
   latestAction: "最近操作结果",
   latestScans: "最近扫描结果",

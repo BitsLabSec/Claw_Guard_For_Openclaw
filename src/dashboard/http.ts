@@ -1,4 +1,5 @@
 import type { DashboardMessages } from "../i18n/dashboard.js";
+import type { SupportedLocale } from "../i18n/types.js";
 
 type DashboardSummary = {
   total: number;
@@ -69,6 +70,22 @@ export function renderDashboardHtml(
 ): string {
   const escapedApiPath = escapeHtml(statusApiPath);
   const escapedActionApiPath = escapeHtml(actionApiPath);
+  const localeOptions: Array<{ value: SupportedLocale; label: string }> = [
+    { value: "en-US", label: "English" },
+    { value: "zh-CN", label: "简体中文" },
+    { value: "ja-JP", label: "日本語" },
+    { value: "ko-KR", label: "한국어" },
+    { value: "fr-FR", label: "Français" },
+    { value: "de-DE", label: "Deutsch" },
+    { value: "es-ES", label: "Español" },
+    { value: "ru-RU", label: "Русский" },
+  ];
+  const localeOptionHtml = localeOptions
+    .map((option) => {
+      const selected = option.value === messages.locale ? ' selected="selected"' : "";
+      return `<option value="${escapeHtml(option.value)}"${selected}>${escapeHtml(option.label)}</option>`;
+    })
+    .join("");
   return `<!doctype html>
 <html lang="${escapeHtml(messages.lang)}">
   <head>
@@ -129,6 +146,13 @@ export function renderDashboardHtml(
         margin-top: 10px;
         color: var(--muted);
         max-width: 56rem;
+      }
+
+      .hero-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
       }
 
       .grid {
@@ -247,6 +271,29 @@ export function renderDashboardHtml(
         display: none;
       }
 
+      .locale-picker {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.72);
+        white-space: nowrap;
+      }
+
+      .locale-picker label {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .locale-picker select {
+        border: 0;
+        background: transparent;
+        font: inherit;
+        color: var(--ink);
+      }
+
       button {
         appearance: none;
         border: 1px solid var(--line);
@@ -285,13 +332,20 @@ export function renderDashboardHtml(
       @media (max-width: 640px) {
         main { padding: 14px; }
         .hero, .panel { border-radius: 16px; }
+        .hero-top { flex-direction: column; }
       }
     </style>
   </head>
   <body>
     <main>
       <section class="hero">
-        <div class="eyebrow">${escapeHtml(messages.heroEyebrow)}</div>
+        <div class="hero-top">
+          <div class="eyebrow">${escapeHtml(messages.heroEyebrow)}</div>
+          <div class="locale-picker">
+            <label for="locale-select">${escapeHtml(messages.language)}</label>
+            <select id="locale-select">${localeOptionHtml}</select>
+          </div>
+        </div>
         <h1>${escapeHtml(messages.heroTitle)}</h1>
         <p class="subtitle">
           ${escapeHtml(messages.heroSubtitle)}
@@ -570,6 +624,12 @@ export function renderDashboardHtml(
         const button = document.getElementById("toggle-diagnostics-btn");
         section.classList.toggle("hidden", !diagnosticsVisible);
         button.textContent = diagnosticsVisible ? messages.hideDiagnostics : messages.showDiagnostics;
+      });
+      document.getElementById("locale-select").addEventListener("change", (event) => {
+        const value = event.target && event.target.value ? String(event.target.value) : messages.locale;
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set("lang", value);
+        window.location.href = nextUrl.toString();
       });
 
       load();

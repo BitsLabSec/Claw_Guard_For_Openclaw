@@ -324,6 +324,8 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(response.getBody()).toContain("<details");
     expect(response.getBody()).toContain("toggle-diagnostics-btn");
     expect(response.getBody()).toContain('id="diagnostics-section" class="grid hidden"');
+    expect(response.getBody()).toContain('id="locale-select"');
+    expect(response.getBody()).toContain('option value="zh-CN"');
   });
 
   it("serves dashboard status json with runtime state", async () => {
@@ -390,6 +392,27 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(response.res.statusCode).toBe(200);
     expect(response.getBody()).toContain("Claw Guard 页面原型");
     expect(response.getBody()).toContain("在同一个 OpenClaw gateway 中查看安全状态");
+  });
+
+  it("prefers lang query over accept-language for dashboard html", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const pageRoute = harness.routeMap.get("/clawguard");
+    const response = createMockResponse();
+    const handled = await pageRoute?.handler(
+      {
+        method: "GET",
+        url: "/clawguard?lang=en-US",
+        headers: { "accept-language": "zh-CN,zh;q=0.9" },
+      },
+      response.res,
+    );
+
+    expect(handled).toBe(true);
+    expect(response.res.statusCode).toBe(200);
+    expect(response.getBody()).toContain("Claw Guard dashboard prototype");
+    expect(response.getBody()).toContain('option value="en-US" selected="selected"');
   });
 
   it("runs dashboard actions through the action api and exposes latest results in status", async () => {

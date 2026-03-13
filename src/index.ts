@@ -591,8 +591,10 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
           res.end("Method Not Allowed");
           return true;
         }
+        const url = new URL(req.url ?? DASHBOARD_PAGE_PATH, "http://localhost");
         const locale = resolveSupportedLocale({
-          preferredLocale: cfg.notifications.defaultLocale,
+          preferredLocale:
+            url.searchParams.get("lang") ?? cfg.notifications.defaultLocale,
           envLocale: process.env.LANG,
           acceptLanguage: headerValue(req.headers, "accept-language"),
         });
