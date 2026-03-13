@@ -9,6 +9,17 @@
     "properties": {
       "enabled": { "type": "boolean", "default": true },
       "mode": { "type": "string", "enum": ["enforce", "audit"], "default": "enforce" },
+      "autoUpgrade": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean", "default": false },
+          "dailyTime": {
+            "type": "string",
+            "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        }
+      },
       "pause": {
         "type": "object",
         "additionalProperties": false,
@@ -89,6 +100,8 @@
   "uiHints": {
     "enabled": { "label": "Enabled" },
     "mode": { "label": "Mode", "help": "enforce blocks red decisions; audit never blocks." },
+    "autoUpgrade.enabled": { "label": "Auto Upgrade", "advanced": true },
+    "autoUpgrade.dailyTime": { "label": "Auto Upgrade Time", "advanced": true },
     "pause.active": { "label": "Pause Active", "advanced": true },
     "pause.killChildren": { "label": "Pause Kill Children", "advanced": true },
     "pause.killScope": { "label": "Pause Kill Scope", "advanced": true },
