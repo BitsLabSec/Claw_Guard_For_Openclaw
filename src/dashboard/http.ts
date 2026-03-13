@@ -123,6 +123,13 @@ export function renderDashboardHtml(
         padding: 24px;
       }
 
+      .page-shell {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+
       .hero, .panel {
         background: var(--panel);
         backdrop-filter: blur(12px);
@@ -138,14 +145,22 @@ export function renderDashboardHtml(
 
       h1, h2, h3, p { margin: 0; }
       h1 {
-        font-family: "IBM Plex Serif", "Georgia", serif;
+        font-family: "SimHei", "Heiti SC", "Microsoft YaHei", "PingFang SC", sans-serif;
         font-size: clamp(2rem, 4vw, 3rem);
         line-height: 1.05;
+        font-weight: 900;
+        color: #000;
       }
       .subtitle {
         margin-top: 10px;
         color: var(--muted);
         max-width: 56rem;
+      }
+
+      .hero-description {
+        margin-top: 12px;
+        color: var(--muted);
+        max-width: 42rem;
       }
 
       .hero-top {
@@ -158,6 +173,11 @@ export function renderDashboardHtml(
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 18px;
+      }
+
+      .content-stack {
+        display: grid;
         gap: 18px;
       }
 
@@ -267,6 +287,54 @@ export function renderDashboardHtml(
         gap: 10px;
       }
 
+      .sidebar {
+        position: sticky;
+        top: 24px;
+      }
+
+      .nav-list {
+        display: grid;
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .nav-button {
+        width: 100%;
+        justify-content: flex-start;
+        text-align: left;
+        border-radius: 14px;
+        padding: 12px 14px;
+        background: rgba(255, 255, 255, 0.72);
+      }
+
+      .nav-button.active {
+        background: var(--accent);
+        color: #f6fbf8;
+        border-color: transparent;
+      }
+
+      .view {
+        display: none;
+      }
+
+      .view.active {
+        display: grid;
+        gap: 18px;
+      }
+
+      .brand-meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.78);
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
       .hidden {
         display: none;
       }
@@ -334,6 +402,16 @@ export function renderDashboardHtml(
         .hero, .panel { border-radius: 16px; }
         .hero-top { flex-direction: column; }
       }
+
+      @media (max-width: 860px) {
+        .page-shell {
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar {
+          position: static;
+        }
+      }
     </style>
   </head>
   <body>
@@ -347,88 +425,106 @@ export function renderDashboardHtml(
           </div>
         </div>
         <h1>${escapeHtml(messages.heroTitle)}</h1>
-        <p class="subtitle">
-          ${escapeHtml(messages.heroSubtitle)}
-        </p>
+        <div class="brand-meta">${escapeHtml(messages.builtBy)} <strong>${escapeHtml(messages.heroSubtitle)}</strong></div>
+        <p class="hero-description">${escapeHtml(messages.heroDescription)}</p>
         <div id="loading" class="loading">${escapeHtml(messages.loading)} <code>${escapedApiPath}</code>...</div>
         <div id="error" class="error"></div>
       </section>
 
-      <section class="grid">
-        <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.runtime)}</div>
-          <div id="runtime-badge" class="badge warn">${escapeHtml(messages.waiting)}</div>
-          <dl id="runtime-meta" class="meta"></dl>
-        </article>
-        <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.config)}</div>
-          <div id="config-badge" class="badge warn">${escapeHtml(messages.waiting)}</div>
-          <dl id="config-meta" class="meta"></dl>
-        </article>
-      </section>
-
-      <section class="panel" style="margin-top: 18px;">
-        <div class="eyebrow">${escapeHtml(messages.auditSummary)}</div>
-        <div id="stats" class="stats"></div>
-      </section>
-
-      <section class="grid" style="margin-top: 18px;">
-        <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.actions)}</div>
-          <div class="actions">
-            <button id="refresh-btn" class="primary">${escapeHtml(messages.refresh)}</button>
-            <button id="pause-btn">${escapeHtml(messages.pauseAction)}</button>
-            <button id="resume-btn">${escapeHtml(messages.resumeAction)}</button>
-            <button id="config-scan-btn">${escapeHtml(messages.configScanAction)}</button>
-            <button id="exposure-scan-btn">${escapeHtml(messages.exposureScanAction)}</button>
-            <button id="toggle-diagnostics-btn">${escapeHtml(messages.showDiagnostics)}</button>
+      <section class="page-shell">
+        <aside class="panel sidebar">
+          <div class="eyebrow">${escapeHtml(messages.navigation)}</div>
+          <div class="nav-list">
+            <button class="nav-button active" data-view-target="overview">${escapeHtml(messages.navOverview)}</button>
+            <button class="nav-button" data-view-target="commands">${escapeHtml(messages.navCommands)}</button>
+            <button class="nav-button" data-view-target="settings">${escapeHtml(messages.navSettings)}</button>
           </div>
-          <div id="action-state" class="loading" style="margin-top:12px;">${escapeHtml(messages.idle)}</div>
-        </article>
-        <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.latestAction)}</div>
-          <div id="latest-action-summary" class="stack">
-            <div class="summary-card"><p>${escapeHtml(messages.noActionYet)}</p></div>
-          </div>
-          <details style="margin-top: 12px;">
-            <summary>${escapeHtml(messages.details)}</summary>
-            <pre id="latest-action-json">null</pre>
-          </details>
-        </article>
-      </section>
+        </aside>
 
-      <section class="grid" style="margin-top: 18px;">
-        <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.configScan)}</div>
-          <div id="config-scan-summary" class="stack">
-            <div class="summary-card"><p>${escapeHtml(messages.noScanYet)}</p></div>
-          </div>
-          <details style="margin-top: 12px;">
-            <summary>${escapeHtml(messages.details)}</summary>
-            <pre id="config-scan-json">${escapeHtml(messages.noScanYet)}</pre>
-          </details>
-        </article>
-        <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.exposureScan)}</div>
-          <div id="exposure-scan-summary" class="stack">
-            <div class="summary-card"><p>${escapeHtml(messages.noScanYet)}</p></div>
-          </div>
-          <details style="margin-top: 12px;">
-            <summary>${escapeHtml(messages.details)}</summary>
-            <pre id="exposure-scan-json">${escapeHtml(messages.noScanYet)}</pre>
-          </details>
-        </article>
-      </section>
+        <div class="content-stack">
+          <section id="view-overview" class="view active">
+            <section class="grid">
+              <article class="panel">
+                <div class="eyebrow">${escapeHtml(messages.runtime)}</div>
+                <div id="runtime-badge" class="badge warn">${escapeHtml(messages.waiting)}</div>
+                <dl id="runtime-meta" class="meta"></dl>
+              </article>
+              <article class="panel">
+                <div class="eyebrow">${escapeHtml(messages.config)}</div>
+                <div id="config-badge" class="badge warn">${escapeHtml(messages.waiting)}</div>
+                <dl id="config-meta" class="meta"></dl>
+              </article>
+            </section>
 
-      <section id="diagnostics-section" class="grid hidden" style="margin-top: 18px;">
-        <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.diagnostics)} · ${escapeHtml(messages.recentHooks)}</div>
-          <pre id="hooks-json">[]</pre>
-        </article>
-        <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.diagnostics)} · ${escapeHtml(messages.recentAuditLines)}</div>
-          <pre id="audit-json">[]</pre>
-        </article>
+            <section class="panel">
+              <div class="eyebrow">${escapeHtml(messages.auditSummary)}</div>
+              <div id="stats" class="stats"></div>
+            </section>
+          </section>
+
+          <section id="view-commands" class="view">
+            <section class="grid">
+              <article class="panel">
+                <div class="eyebrow">${escapeHtml(messages.actions)}</div>
+                <div class="actions">
+                  <button id="refresh-btn" class="primary">${escapeHtml(messages.refresh)}</button>
+                  <button id="pause-btn">${escapeHtml(messages.pauseAction)}</button>
+                  <button id="resume-btn">${escapeHtml(messages.resumeAction)}</button>
+                  <button id="config-scan-btn">${escapeHtml(messages.configScanAction)}</button>
+                  <button id="exposure-scan-btn">${escapeHtml(messages.exposureScanAction)}</button>
+                  <button id="toggle-diagnostics-btn">${escapeHtml(messages.showDiagnostics)}</button>
+                </div>
+                <div id="action-state" class="loading" style="margin-top:12px;">${escapeHtml(messages.idle)}</div>
+              </article>
+              <article class="panel">
+                <div class="eyebrow">${escapeHtml(messages.latestAction)}</div>
+                <div id="latest-action-summary" class="stack">
+                  <div class="summary-card"><p>${escapeHtml(messages.noActionYet)}</p></div>
+                </div>
+                <details style="margin-top: 12px;">
+                  <summary>${escapeHtml(messages.details)}</summary>
+                  <pre id="latest-action-json">null</pre>
+                </details>
+              </article>
+            </section>
+
+            <section id="diagnostics-section" class="grid hidden">
+              <article class="panel">
+                <div class="eyebrow">${escapeHtml(messages.diagnostics)} · ${escapeHtml(messages.recentHooks)}</div>
+                <pre id="hooks-json">[]</pre>
+              </article>
+              <article class="panel">
+                <div class="eyebrow">${escapeHtml(messages.diagnostics)} · ${escapeHtml(messages.recentAuditLines)}</div>
+                <pre id="audit-json">[]</pre>
+              </article>
+            </section>
+          </section>
+
+          <section id="view-settings" class="view">
+            <section class="grid">
+              <article class="panel">
+                <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.configScan)}</div>
+                <div id="config-scan-summary" class="stack">
+                  <div class="summary-card"><p>${escapeHtml(messages.noScanYet)}</p></div>
+                </div>
+                <details style="margin-top: 12px;">
+                  <summary>${escapeHtml(messages.details)}</summary>
+                  <pre id="config-scan-json">${escapeHtml(messages.noScanYet)}</pre>
+                </details>
+              </article>
+              <article class="panel">
+                <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.exposureScan)}</div>
+                <div id="exposure-scan-summary" class="stack">
+                  <div class="summary-card"><p>${escapeHtml(messages.noScanYet)}</p></div>
+                </div>
+                <details style="margin-top: 12px;">
+                  <summary>${escapeHtml(messages.details)}</summary>
+                  <pre id="exposure-scan-json">${escapeHtml(messages.noScanYet)}</pre>
+                </details>
+              </article>
+            </section>
+          </section>
+        </div>
       </section>
     </main>
 
@@ -437,6 +533,15 @@ export function renderDashboardHtml(
       const actionApiPath = ${JSON.stringify(actionApiPath)};
       const messages = ${JSON.stringify(messages)};
       let diagnosticsVisible = false;
+
+      function switchView(viewName) {
+        for (const view of document.querySelectorAll(".view")) {
+          view.classList.toggle("active", view.id === "view-" + viewName);
+        }
+        for (const button of document.querySelectorAll(".nav-button")) {
+          button.classList.toggle("active", button.dataset.viewTarget === viewName);
+        }
+      }
 
       function setActionState(text, isError) {
         const node = document.getElementById("action-state");
@@ -453,11 +558,11 @@ export function renderDashboardHtml(
 
       function setStats(target, stats) {
         const items = [
-          ["Blocked", stats.blocked],
-          ["Warned", stats.warned],
-          ["Observed", stats.observed],
-          ["Uploaded", stats.uploaded],
-          ["Total lines", stats.total],
+          [messages.blocked, stats.blocked],
+          [messages.warned, stats.warned],
+          [messages.observed, stats.observed],
+          [messages.uploaded, stats.uploaded],
+          [messages.totalLines, stats.total],
         ];
         target.innerHTML = items.map(([label, value]) =>
           '<div class="stat"><div class="eyebrow">' + label + '</div><h2>' + String(value) + '</h2></div>'
@@ -625,6 +730,9 @@ export function renderDashboardHtml(
         section.classList.toggle("hidden", !diagnosticsVisible);
         button.textContent = diagnosticsVisible ? messages.hideDiagnostics : messages.showDiagnostics;
       });
+      for (const button of document.querySelectorAll(".nav-button")) {
+        button.addEventListener("click", () => switchView(button.dataset.viewTarget || "overview"));
+      }
       document.getElementById("locale-select").addEventListener("change", (event) => {
         const value = event.target && event.target.value ? String(event.target.value) : messages.locale;
         const nextUrl = new URL(window.location.href);

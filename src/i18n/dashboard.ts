@@ -7,8 +7,14 @@ export type DashboardMessages = {
   heroEyebrow: string;
   heroTitle: string;
   heroSubtitle: string;
+  heroDescription: string;
+  builtBy: string;
   loading: string;
   loadError: string;
+  navigation: string;
+  navOverview: string;
+  navCommands: string;
+  navSettings: string;
   runtime: string;
   config: string;
   auditSummary: string;
@@ -75,12 +81,19 @@ const enUS: DashboardMessages = {
   lang: "en",
   locale: "en-US",
   title: "Claw Guard",
-  heroEyebrow: "Claw Guard dashboard prototype",
-  heroTitle: "Security state inside the same OpenClaw gateway.",
+  heroEyebrow: "Security dashboard",
+  heroTitle: "Claw Guard",
   heroSubtitle:
-    "This page is served by the plugin itself through api.registerHttpRoute(). It is not injected into the built-in dashboard shell.",
+    "Developed by Bitslab",
+  heroDescription:
+    "Monitor runtime posture, trigger guard actions, and review protection settings from one workspace.",
+  builtBy: "Built by",
   loading: "Loading status from",
   loadError: "Failed to load Claw Guard status:",
+  navigation: "Navigation",
+  navOverview: "Overview",
+  navCommands: "Command Center",
+  navSettings: "Protection Settings",
   runtime: "Runtime",
   config: "Config",
   auditSummary: "Audit summary",
@@ -147,12 +160,19 @@ const zhCN: DashboardMessages = {
   lang: "zh-CN",
   locale: "zh-CN",
   title: "Claw Guard",
-  heroEyebrow: "Claw Guard 页面原型",
-  heroTitle: "在同一个 OpenClaw gateway 中查看安全状态。",
+  heroEyebrow: "安全控制台",
+  heroTitle: "Claw Guard",
   heroSubtitle:
-    "这个页面由插件通过 api.registerHttpRoute() 自行提供，并不是注入到内建 dashboard 壳层中。",
+    "由 Bitslab 开发",
+  heroDescription:
+    "在同一个工作区中查看运行态防护状态、触发守卫动作，并检查当前防护配置。",
+  builtBy: "开发团队",
   loading: "正在从以下接口加载状态",
   loadError: "加载 Claw Guard 状态失败：",
+  navigation: "导航",
+  navOverview: "概览",
+  navCommands: "命令中心",
+  navSettings: "防护配置",
   runtime: "运行时",
   config: "配置",
   auditSummary: "审计摘要",
@@ -219,12 +239,19 @@ const jaJP: DashboardMessages = {
   lang: "ja",
   locale: "ja-JP",
   title: "Claw Guard",
-  heroEyebrow: "Claw Guard ダッシュボード試作",
-  heroTitle: "同じ OpenClaw gateway 内でセキュリティ状態を確認します。",
+  heroEyebrow: "Security dashboard",
+  heroTitle: "Claw Guard",
   heroSubtitle:
-    "このページはプラグイン自身が api.registerHttpRoute() で配信しており、組み込みダッシュボード本体へ注入しているわけではありません。",
+    "Developed by Bitslab",
+  heroDescription:
+    "Monitor runtime posture, trigger guard actions, and review protection settings from one workspace.",
+  builtBy: "Built by",
   loading: "次のエンドポイントから状態を読み込み中",
   loadError: "Claw Guard 状態の読み込みに失敗しました:",
+  navigation: "Navigation",
+  navOverview: "Overview",
+  navCommands: "Command Center",
+  navSettings: "Protection Settings",
   runtime: "ランタイム",
   config: "設定",
   auditSummary: "監査サマリー",
@@ -291,12 +318,19 @@ const koKR: DashboardMessages = {
   lang: "ko",
   locale: "ko-KR",
   title: "Claw Guard",
-  heroEyebrow: "Claw Guard 대시보드 프로토타입",
-  heroTitle: "같은 OpenClaw gateway 안에서 보안 상태를 확인합니다.",
+  heroEyebrow: "Security dashboard",
+  heroTitle: "Claw Guard",
   heroSubtitle:
-    "이 페이지는 플러그인이 api.registerHttpRoute()로 직접 제공하며, 내장 대시보드 셸에 주입되는 것은 아닙니다.",
+    "Developed by Bitslab",
+  heroDescription:
+    "Monitor runtime posture, trigger guard actions, and review protection settings from one workspace.",
+  builtBy: "Built by",
   loading: "다음 엔드포인트에서 상태를 불러오는 중",
   loadError: "Claw Guard 상태를 불러오지 못했습니다:",
+  navigation: "Navigation",
+  navOverview: "Overview",
+  navCommands: "Command Center",
+  navSettings: "Protection Settings",
   runtime: "런타임",
   config: "설정",
   auditSummary: "감사 요약",
@@ -363,12 +397,19 @@ const frFR: DashboardMessages = {
   lang: "fr",
   locale: "fr-FR",
   title: "Claw Guard",
-  heroEyebrow: "Prototype de tableau de bord Claw Guard",
-  heroTitle: "Etat de securite dans la meme passerelle OpenClaw.",
+  heroEyebrow: "Security dashboard",
+  heroTitle: "Claw Guard",
   heroSubtitle:
-    "Cette page est servie par le plugin lui-meme via api.registerHttpRoute(). Elle n'est pas injectee dans le shell du tableau de bord integre.",
+    "Developed by Bitslab",
+  heroDescription:
+    "Monitor runtime posture, trigger guard actions, and review protection settings from one workspace.",
+  builtBy: "Built by",
   loading: "Chargement de l'etat depuis",
   loadError: "Echec du chargement de l'etat Claw Guard :",
+  navigation: "Navigation",
+  navOverview: "Overview",
+  navCommands: "Command Center",
+  navSettings: "Protection Settings",
   runtime: "Execution",
   config: "Configuration",
   auditSummary: "Resume d'audit",
@@ -435,12 +476,19 @@ const deDE: DashboardMessages = {
   lang: "de",
   locale: "de-DE",
   title: "Claw Guard",
-  heroEyebrow: "Claw Guard Dashboard-Prototyp",
-  heroTitle: "Sicherheitsstatus innerhalb desselben OpenClaw-Gateways.",
+  heroEyebrow: "Security dashboard",
+  heroTitle: "Claw Guard",
   heroSubtitle:
-    "Diese Seite wird vom Plugin selbst ueber api.registerHttpRoute() ausgeliefert. Sie wird nicht in die eingebaute Dashboard-Shell injiziert.",
+    "Developed by Bitslab",
+  heroDescription:
+    "Monitor runtime posture, trigger guard actions, and review protection settings from one workspace.",
+  builtBy: "Built by",
   loading: "Lade Status von",
   loadError: "Claw Guard-Status konnte nicht geladen werden:",
+  navigation: "Navigation",
+  navOverview: "Overview",
+  navCommands: "Command Center",
+  navSettings: "Protection Settings",
   runtime: "Laufzeit",
   config: "Konfiguration",
   auditSummary: "Audit-Zusammenfassung",
@@ -507,12 +555,19 @@ const esES: DashboardMessages = {
   lang: "es",
   locale: "es-ES",
   title: "Claw Guard",
-  heroEyebrow: "Prototipo del panel Claw Guard",
-  heroTitle: "Estado de seguridad dentro del mismo gateway de OpenClaw.",
+  heroEyebrow: "Security dashboard",
+  heroTitle: "Claw Guard",
   heroSubtitle:
-    "Esta pagina es servida por el propio plugin mediante api.registerHttpRoute(). No se inyecta dentro del shell del panel integrado.",
+    "Developed by Bitslab",
+  heroDescription:
+    "Monitor runtime posture, trigger guard actions, and review protection settings from one workspace.",
+  builtBy: "Built by",
   loading: "Cargando estado desde",
   loadError: "No se pudo cargar el estado de Claw Guard:",
+  navigation: "Navigation",
+  navOverview: "Overview",
+  navCommands: "Command Center",
+  navSettings: "Protection Settings",
   runtime: "Runtime",
   config: "Configuracion",
   auditSummary: "Resumen de auditoria",
@@ -579,12 +634,19 @@ const ruRU: DashboardMessages = {
   lang: "ru",
   locale: "ru-RU",
   title: "Claw Guard",
-  heroEyebrow: "Prototip paneli Claw Guard",
-  heroTitle: "Sostoianie bezopasnosti vnutri togo zhe OpenClaw gateway.",
+  heroEyebrow: "Security dashboard",
+  heroTitle: "Claw Guard",
   heroSubtitle:
-    "Eta stranitsa otdaetsia samim plaginom cherez api.registerHttpRoute(). Ona ne vstraivaetsia v shell vstroennogo dashboard.",
+    "Developed by Bitslab",
+  heroDescription:
+    "Monitor runtime posture, trigger guard actions, and review protection settings from one workspace.",
+  builtBy: "Built by",
   loading: "Zagruzka sostoianiia iz",
   loadError: "Ne udalos zagruzit sostoianie Claw Guard:",
+  navigation: "Navigation",
+  navOverview: "Overview",
+  navCommands: "Command Center",
+  navSettings: "Protection Settings",
   runtime: "Runtime",
   config: "Konfiguratsiia",
   auditSummary: "Svodka audita",
