@@ -298,6 +298,16 @@ export function renderDashboardHtml(
         gap: 10px;
       }
 
+      .actions.vertical {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .actions.vertical button {
+        width: 100%;
+        justify-content: center;
+      }
+
       .settings-form {
         display: grid;
         gap: 14px;
@@ -532,7 +542,7 @@ export function renderDashboardHtml(
             <section class="grid">
               <article class="panel">
                 <div class="eyebrow">${escapeHtml(messages.actions)}</div>
-                <div class="actions">
+                <div class="actions vertical">
                   <button id="refresh-btn" class="primary">${escapeHtml(messages.refresh)}</button>
                   <button id="pause-btn">${escapeHtml(messages.pauseAction)}</button>
                   <button id="resume-btn">${escapeHtml(messages.resumeAction)}</button>
