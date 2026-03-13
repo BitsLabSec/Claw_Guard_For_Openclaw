@@ -12,6 +12,8 @@ import { installHooks } from "./hooks/install.js";
 import { createGuardModelAdapter } from "./runtime/model-adapter.js";
 import { createOpenClawFileAccess } from "./runtime/openclaw-files.js";
 import { createBasicExposureScanner } from "./exposure/basic-scanner.js";
+import { createExternalProbeClient } from "./exposure/external-probe-client.js";
+import type { ExposureScanMode } from "./exposure/types.js";
 import { createConfigSecurityScanner } from "./config-security/scanner.js";
 import {
   applyEmergencyPause,
@@ -39,6 +41,15 @@ function commandArgs(ctx: unknown): string {
     return ctx.args.trim();
   }
   return "";
+}
+
+function resolveExposureScanMode(rawArgs: string): ExposureScanMode {
+  const normalized = rawArgs.trim().toLowerCase();
+  const matched = normalized.match(/(?:--mode\s+)?(quick|standard|strict)\b/);
+  if (matched?.[1] === "quick" || matched?.[1] === "standard" || matched?.[1] === "strict") {
+    return matched[1];
+  }
+  return "standard";
 }
 
 function isRecord(value: unknown): value is RecordValue {
@@ -135,7 +146,14 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
     const cfg = resolveClawGuardConfig(api.pluginConfig);
     const modelAdapter = createGuardModelAdapter(api, cfg);
     const fileAccess = createOpenClawFileAccess(api, cfg);
-    const exposureScanner = createBasicExposureScanner(fileAccess.loadConfig);
+    const externalProbeClient = createExternalProbeClient({
+      enabled: cfg.intel.uploadEnabled,
+      endpoint: cfg.intel.endpoint,
+      apiKey: process.env.CLAW_GUARD_SERVER_API_KEY,
+    });
+    const exposureScanner = createBasicExposureScanner(fileAccess.loadConfig, {
+      externalProbe: externalProbeClient?.verify,
+    });
     const configSecurityScanner = createConfigSecurityScanner({
       loadConfig: fileAccess.loadConfig,
       resolveConfigPath: async () => {
@@ -253,11 +271,23 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
 
     api.registerCommand?.({
       name: "sec_exposure_scan",
-      description: "Run public exposure scan against OpenClaw config",
+      description: "Run public exposure scan against OpenClaw config and runtime",
       requireAuth: false,
-      handler: async () => {
-        const findings = await exposureScanner.scan();
-        return { text: JSON.stringify({ count: findings.length, findings }, null, 2) };
+      acceptsArgs: true,
+      handler: async (ctx) => {
+        const mode = resolveExposureScanMode(commandArgs(ctx));
+        const report = await exposureScanner.scan({ mode });
+        return {
+          text: JSON.stringify(
+            {
+              reportVersion: 2,
+              count: report.findings.length,
+              ...report,
+            },
+            null,
+            2,
+          ),
+        };
       },
     });
 

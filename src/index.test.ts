@@ -148,6 +148,102 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(helpCommand).toBeDefined();
     expect(readTextResult(helpCommand?.handler({}))).toContain("/uninstall");
     expect(readTextResult(helpCommand?.handler({}))).toContain("/sec_config_scan");
+    expect(readTextResult(helpCommand?.handler({}))).toContain(
+      "/sec_exposure_scan [quick|standard|strict]",
+    );
+  });
+
+  it("supports sec_exposure_scan mode args and keeps legacy fields", async () => {
+    const harness = await createHarness({
+      currentConfig: {
+        gateway: {
+          bind: "loopback",
+          port: 8787,
+        },
+        channels: { telegram: { enabled: true } },
+        cron: { enabled: true },
+        plugins: { entries: {} },
+      },
+    });
+    clawGuardPlugin.register(harness.api);
+
+    const command = harness.commandMap.get("sec_exposure_scan");
+    expect(command).toBeDefined();
+
+    const quickResult = await command?.handler({ args: "quick" });
+    const payload = JSON.parse(readTextResult(quickResult)) as {
+      reportVersion: number;
+      mode: string;
+      count: number;
+      findings: unknown[];
+    };
+
+    expect(payload.reportVersion).toBe(2);
+    expect(payload.mode).toBe("quick");
+    expect(payload.count).toBe(payload.findings.length);
+  });
+
+  it("runs strict exposure scan with external probe when intel endpoint is enabled", async () => {
+    const originalFetch = globalThis.fetch;
+    const originalApiKey = process.env.CLAW_GUARD_SERVER_API_KEY;
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          scanId: "scan-x",
+          targetIp: "35.187.233.94",
+          observer: "35.187.233.94",
+          probedAt: new Date().toISOString(),
+          verdict: "exposed",
+          confidence: 0.95,
+          anyReachable: true,
+          results: [{ port: 8787, reachable: true, latencyMs: 10, error: null }],
+        }),
+    })) as unknown as typeof fetch;
+    Object.assign(globalThis, { fetch: fetchMock });
+    process.env.CLAW_GUARD_SERVER_API_KEY = "test-key";
+
+    try {
+      const harness = await createHarness({
+        pluginConfig: {
+          intel: {
+            uploadEnabled: true,
+            endpoint: "http://35.187.233.94:8787",
+          },
+        },
+        currentConfig: {
+          gateway: {
+            bind: "loopback",
+            port: 8787,
+          },
+          channels: { telegram: { enabled: true } },
+          cron: { enabled: true },
+          plugins: { entries: {} },
+        },
+      });
+      clawGuardPlugin.register(harness.api);
+
+      const command = harness.commandMap.get("sec_exposure_scan");
+      expect(command).toBeDefined();
+
+      const strictResult = await command?.handler({ args: "strict" });
+      const payload = JSON.parse(readTextResult(strictResult)) as {
+        mode: string;
+        status: string;
+      };
+
+      expect(payload.mode).toBe("strict");
+      expect(payload.status).toBe("exposed");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.assign(globalThis, { fetch: originalFetch });
+      if (originalApiKey === undefined) {
+        delete process.env.CLAW_GUARD_SERVER_API_KEY;
+      } else {
+        process.env.CLAW_GUARD_SERVER_API_KEY = originalApiKey;
+      }
+    }
   });
 
   it("requires confirmation before delegating uninstall to the launcher", async () => {
