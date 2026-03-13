@@ -12,6 +12,7 @@ import { installHooks } from "./hooks/install.js";
 import { createGuardModelAdapter } from "./runtime/model-adapter.js";
 import { createOpenClawFileAccess } from "./runtime/openclaw-files.js";
 import { createBasicExposureScanner } from "./exposure/basic-scanner.js";
+import { createConfigSecurityScanner } from "./config-security/scanner.js";
 import {
   applyEmergencyPause,
   applyEmergencyResume,
@@ -135,6 +136,19 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
     const modelAdapter = createGuardModelAdapter(api, cfg);
     const fileAccess = createOpenClawFileAccess(api, cfg);
     const exposureScanner = createBasicExposureScanner(fileAccess.loadConfig);
+    const configSecurityScanner = createConfigSecurityScanner({
+      loadConfig: fileAccess.loadConfig,
+      resolveConfigPath: async () => {
+        if (cfg.openclaw.configPath) {
+          return cfg.openclaw.configPath;
+        }
+        if (api.runtime?.state?.resolveStateDir) {
+          const stateDir = await api.runtime.state.resolveStateDir({ ensure: false });
+          return path.resolve(stateDir, "..", "openclaw.json");
+        }
+        return null;
+      },
+    });
     const hookSignals: { ts: string; hook: string; status: string; detail: string }[] = [];
     const pauseState: {
       paused: boolean;
@@ -244,6 +258,16 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       handler: async () => {
         const findings = await exposureScanner.scan();
         return { text: JSON.stringify({ count: findings.length, findings }, null, 2) };
+      },
+    });
+
+    api.registerCommand?.({
+      name: "sec_config_scan",
+      description: "Run configuration security scan against OpenClaw config",
+      requireAuth: false,
+      handler: async () => {
+        const report = await configSecurityScanner.scan();
+        return { text: JSON.stringify(report, null, 2) };
       },
     });
 

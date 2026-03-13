@@ -17,6 +17,7 @@ export function buildHelpText(cfg: ClawGuardConfig): string {
     "/sec_model_probe <text>",
     "/sec_log_tail [maxChars]",
     "/sec_exposure_scan",
+    "/sec_config_scan",
     "/sec_pause",
     "/sec_resume",
     "/sec_pause_status",
