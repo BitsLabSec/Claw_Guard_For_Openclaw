@@ -6,6 +6,7 @@ function baseConfig(): ClawGuardConfig {
   return {
     enabled: true,
     mode: "enforce",
+    autoUpgrade: { enabled: false },
     pause: { active: false, killChildren: true, killScope: "managed", killGraceMs: 3000 },
     intercept: {
       installOperations: true,

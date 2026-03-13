@@ -14,6 +14,7 @@ import { createGuardModelAdapter } from "./runtime/model-adapter.js";
 import { createOpenClawFileAccess } from "./runtime/openclaw-files.js";
 import { createBasicExposureScanner } from "./exposure/basic-scanner.js";
 import { createConfigSecurityScanner } from "./config-security/scanner.js";
+import { createAutoUpgradeController } from "./commands/auto-upgrade.js";
 import {
   applyEmergencyPause,
   applyEmergencyResume,
@@ -34,6 +35,7 @@ type PauseSignalDispatch = "scheduled" | "emit" | "kill" | "failed";
 
 const FALLBACK_STATE_DIR = path.join(os.homedir(), ".openclaw", "state", "claw-guard");
 const PAUSE_SNAPSHOT_FILENAME = "pause-snapshot.json";
+const AUTO_UPGRADE_STATE_FILENAME = "auto-upgrade.json";
 
 function commandArgs(ctx: unknown): string {
   if (typeof ctx === "object" && ctx && "args" in ctx && typeof ctx.args === "string") {
@@ -44,6 +46,16 @@ function commandArgs(ctx: unknown): string {
 
 function isRecord(value: unknown): value is RecordValue {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function ensureRecord(parent: RecordValue, key: string): RecordValue {
+  const current = parent[key];
+  if (isRecord(current)) {
+    return current;
+  }
+  const created: RecordValue = {};
+  parent[key] = created;
+  return created;
 }
 
 function resolvePluginStateDir(api: OpenClawPluginApi): string | null {
@@ -71,6 +83,18 @@ async function resolvePauseSnapshotPath(api: OpenClawPluginApi): Promise<string>
     return path.join(stateDir, "claw-guard", PAUSE_SNAPSHOT_FILENAME);
   }
   return path.join(FALLBACK_STATE_DIR, PAUSE_SNAPSHOT_FILENAME);
+}
+
+async function resolveAutoUpgradeStatePath(api: OpenClawPluginApi): Promise<string> {
+  const pluginStateDir = resolvePluginStateDir(api);
+  if (pluginStateDir) {
+    return path.join(pluginStateDir, AUTO_UPGRADE_STATE_FILENAME);
+  }
+  if (api.runtime?.state?.resolveStateDir) {
+    const stateDir = await api.runtime.state.resolveStateDir({ ensure: false });
+    return path.join(stateDir, "claw-guard", AUTO_UPGRADE_STATE_FILENAME);
+  }
+  return path.join(FALLBACK_STATE_DIR, AUTO_UPGRADE_STATE_FILENAME);
 }
 
 async function resolveOpenClawConfigPath(
@@ -112,6 +136,31 @@ function readConfigPauseActive(config: unknown): boolean | null {
     return null;
   }
   return typeof pause.active === "boolean" ? pause.active : null;
+}
+
+async function writePluginAutoUpgradeConfig(
+  fileAccess: ReturnType<typeof createOpenClawFileAccess>,
+  nextAutoUpgrade: ReturnType<typeof resolveClawGuardConfig>["autoUpgrade"],
+): Promise<void> {
+  const currentConfig = await fileAccess.loadConfig();
+  if (!isRecord(currentConfig)) {
+    throw new Error("openclaw config is not an object");
+  }
+  const nextConfig = structuredClone(currentConfig) as RecordValue;
+  const plugins = ensureRecord(nextConfig, "plugins");
+  const entries = ensureRecord(plugins, "entries");
+  const guardEntry = ensureRecord(entries, "claw-guard");
+  const guardConfig = ensureRecord(guardEntry, "config");
+  const autoUpgrade = ensureRecord(guardConfig, "autoUpgrade");
+
+  autoUpgrade.enabled = nextAutoUpgrade.enabled;
+  if (nextAutoUpgrade.dailyTime) {
+    autoUpgrade.dailyTime = nextAutoUpgrade.dailyTime;
+  } else {
+    delete autoUpgrade.dailyTime;
+  }
+
+  await fileAccess.writeConfig(nextConfig);
 }
 
 async function detectSnapshotState(filePath: string): Promise<{
@@ -183,11 +232,47 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
 
     const logPath = cfg.log.path?.trim() ? cfg.log.path : defaultLogPath(api);
     const audit = createFileAuditWriter(logPath);
+    let upgradeLaunchInProgress = false;
 
     const writeAudit = async (event: GuardEvent) => {
       const verdict = evaluateEvent(cfg, event);
       await audit.write({ ts: new Date().toISOString(), event, verdict });
     };
+
+    const runUpgradeLaunch = async (target: string) => {
+      if (upgradeLaunchInProgress) {
+        return {
+          ok: false,
+          target,
+          message: "已有升级任务正在启动中，请稍后再试。",
+        };
+      }
+      upgradeLaunchInProgress = true;
+      try {
+        return await launchOpenClawUpgrade({
+          logger: api.logger,
+          configPath: await resolveOpenClawConfigPath(api, cfg),
+          target,
+        });
+      } finally {
+        upgradeLaunchInProgress = false;
+      }
+    };
+
+    const autoUpgradeController = createAutoUpgradeController({
+      logger: api.logger,
+      getConfig: () => cfg.autoUpgrade,
+      setConfig: async (nextAutoUpgrade) => {
+        await writePluginAutoUpgradeConfig(fileAccess, nextAutoUpgrade);
+        cfg.autoUpgrade.enabled = nextAutoUpgrade.enabled;
+        cfg.autoUpgrade.dailyTime = nextAutoUpgrade.dailyTime;
+      },
+      resolveStatePath: () => resolveAutoUpgradeStatePath(api),
+      isPaused: () => pauseState.paused,
+      launchUpgrade: runUpgradeLaunch,
+    });
+
+    api.registerService?.(autoUpgradeController.service);
 
     api.registerCommand?.({
       name: "help_sec",
@@ -221,13 +306,17 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
         if (!auth.allowed) {
           return { text: auth.message };
         }
-        const result = await launchOpenClawUpgrade({
-          logger: api.logger,
-          configPath: await resolveOpenClawConfigPath(api, cfg),
-          target: auth.target,
-        });
+        const result = await runUpgradeLaunch(auth.target);
         return { text: result.message };
       },
+    });
+
+    api.registerCommand?.({
+      name: "sec_auto_upgrade",
+      description: "Configure daily auto upgrade time",
+      requireAuth: true,
+      acceptsArgs: true,
+      handler: async (ctx) => ({ text: await autoUpgradeController.runCommand(commandArgs(ctx)) }),
     });
 
     api.registerCommand?.({

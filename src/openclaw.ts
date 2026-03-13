@@ -26,6 +26,19 @@ export type OpenClawPluginCommandDefinition = {
   handler: (ctx: unknown) => unknown | Promise<unknown>;
 };
 
+export type OpenClawPluginServiceContext = {
+  config?: unknown;
+  workspaceDir?: string;
+  stateDir?: string;
+  logger: OpenClawPluginLogger;
+};
+
+export type OpenClawPluginService = {
+  id: string;
+  start: (ctx: OpenClawPluginServiceContext) => void | Promise<void>;
+  stop?: (ctx: OpenClawPluginServiceContext) => void | Promise<void>;
+};
+
 export type OpenClawRuntimeModelAuth = {
   provider: string;
   model?: string;
@@ -83,6 +96,7 @@ export type OpenClawPluginApi = {
   pluginConfig?: Record<string, unknown>;
   logger: OpenClawPluginLogger;
   registerCommand?: (command: OpenClawPluginCommandDefinition) => void;
+  registerService?: (service: OpenClawPluginService) => void;
   on?: OpenClawPluginOnFn;
   resolvePath?: (input: string) => string;
   runtime?: OpenClawPluginRuntime;

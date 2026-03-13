@@ -2,9 +2,14 @@ import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OpenClawPluginApi, OpenClawPluginCommandDefinition } from "./openclaw.js";
+import type {
+  OpenClawPluginApi,
+  OpenClawPluginCommandDefinition,
+  OpenClawPluginService,
+  OpenClawPluginServiceContext,
+} from "./openclaw.js";
 
-const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite } = vi.hoisted(() => ({
+const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite, checkForOpenClawUpdate } = vi.hoisted(() => ({
   launchOpenClawUninstall: vi.fn(async () => ({
     ok: true,
     message: "卸载脚本已启动",
@@ -15,6 +20,22 @@ const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite } = vi.hoiste
     message: "升级脚本已启动",
   })),
   auditWrite: vi.fn(async () => undefined),
+  checkForOpenClawUpdate: vi.fn(
+    async (): Promise<{
+      ok: boolean;
+      available: boolean;
+      latestVersion: string | null;
+      installKind: "package" | "git" | "unknown";
+      channel: string | null;
+      error?: string;
+    }> => ({
+      ok: true,
+      available: false,
+      latestVersion: null,
+      installKind: "package",
+      channel: "stable",
+    }),
+  ),
 }));
 
 vi.mock("./commands/uninstall.js", async () => {
@@ -37,6 +58,10 @@ vi.mock("./audit/file-writer.js", () => ({
   createFileAuditWriter: () => ({
     write: auditWrite,
   }),
+}));
+
+vi.mock("./commands/auto-upgrade-check.js", () => ({
+  checkForOpenClawUpdate,
 }));
 
 vi.mock("./pause/controller.js", async () => {
@@ -86,6 +111,7 @@ async function createHarness(params: {
 }) {
   const commandMap = new Map<string, OpenClawPluginCommandDefinition>();
   const hookMap = new Map<string, HookHandler>();
+  const serviceMap = new Map<string, OpenClawPluginService>();
   const stateDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-index-"));
 
   let currentConfig: Record<string, unknown> = structuredClone(
@@ -101,6 +127,9 @@ async function createHarness(params: {
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     registerCommand(command) {
       commandMap.set(command.name, command);
+    },
+    registerService(service) {
+      serviceMap.set(service.id, service);
     },
     on: ((hookName: string, handler: HookHandler) => {
       hookMap.set(hookName, handler);
@@ -136,8 +165,33 @@ async function createHarness(params: {
     api,
     commandMap,
     hookMap,
+    serviceMap,
     runHook,
     getCurrentConfig: () => structuredClone(currentConfig),
+    startService: async (id: string) => {
+      const service = serviceMap.get(id);
+      if (!service) {
+        throw new Error(`missing service ${id}`);
+      }
+      const ctx: OpenClawPluginServiceContext = {
+        config: structuredClone(currentConfig),
+        stateDir,
+        logger: api.logger,
+      };
+      await service.start(ctx);
+    },
+    stopService: async (id: string) => {
+      const service = serviceMap.get(id);
+      if (!service?.stop) {
+        return;
+      }
+      const ctx: OpenClawPluginServiceContext = {
+        config: structuredClone(currentConfig),
+        stateDir,
+        logger: api.logger,
+      };
+      await service.stop(ctx);
+    },
   };
 }
 
@@ -228,6 +282,46 @@ describe("clawGuardPlugin upgrade command", () => {
       target: "latest",
     });
     expect(second).toEqual({ text: "升级脚本已启动" });
+  });
+});
+
+describe("clawGuardPlugin auto upgrade command", () => {
+  beforeEach(() => {
+    launchOpenClawUpgrade.mockClear();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("registers auto upgrade command and exposes it in help", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    expect(harness.commandMap.get("sec_auto_upgrade")?.requireAuth).toBe(true);
+    expect(harness.serviceMap.has("claw-guard-auto-upgrade")).toBe(true);
+    expect(readTextResult(harness.commandMap.get("help_sec")?.handler({}))).toContain("/sec_auto_upgrade on <HH:mm>");
+  });
+
+  it("enables daily auto upgrade time via command", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const command = harness.commandMap.get("sec_auto_upgrade");
+    expect(command).toBeDefined();
+
+    const response = await command?.handler({ args: "on 03:30" });
+    const text = readTextResult(response);
+    expect(text).toContain('"enabled": true');
+    expect(text).toContain('"dailyTime": "03:30"');
+
+    const savedConfig = harness.getCurrentConfig() as {
+      plugins: { entries: { "claw-guard": { config: { autoUpgrade: { enabled: boolean; dailyTime: string } } } } };
+    };
+    expect(savedConfig.plugins.entries["claw-guard"].config.autoUpgrade).toEqual({
+      enabled: true,
+      dailyTime: "03:30",
+    });
   });
 });
 

@@ -61,10 +61,18 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
   const model = isRecord(raw.model) ? raw.model : {};
   const intel = isRecord(raw.intel) ? raw.intel : {};
   const rules = isRecord(raw.rules) ? raw.rules : {};
+  const autoUpgrade = isRecord(raw.autoUpgrade) ? raw.autoUpgrade : {};
 
   return {
     enabled,
     mode,
+    autoUpgrade: {
+      enabled: typeof autoUpgrade.enabled === "boolean" ? autoUpgrade.enabled : false,
+      dailyTime:
+        typeof autoUpgrade.dailyTime === "string" && autoUpgrade.dailyTime.trim()
+          ? autoUpgrade.dailyTime.trim()
+          : undefined,
+    },
     pause: {
       active: typeof pause.active === "boolean" ? pause.active : false,
       killChildren: typeof pause.killChildren === "boolean" ? pause.killChildren : true,

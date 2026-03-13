@@ -10,6 +10,10 @@ export type ClawGuardRuleList = {
 export type ClawGuardConfig = {
   enabled: boolean;
   mode: ClawGuardMode;
+  autoUpgrade: {
+    enabled: boolean;
+    dailyTime?: string;
+  };
   pause: {
     active: boolean;
     killChildren: boolean;
