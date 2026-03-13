@@ -322,6 +322,8 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(response.getBody()).toContain("pause-btn");
     expect(response.getBody()).toContain("latest-action-summary");
     expect(response.getBody()).toContain("<details");
+    expect(response.getBody()).toContain("toggle-diagnostics-btn");
+    expect(response.getBody()).toContain('id="diagnostics-section" class="grid hidden"');
   });
 
   it("serves dashboard status json with runtime state", async () => {

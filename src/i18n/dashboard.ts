@@ -13,6 +13,9 @@ export type DashboardMessages = {
   auditSummary: string;
   recentHooks: string;
   recentAuditLines: string;
+  diagnostics: string;
+  showDiagnostics: string;
+  hideDiagnostics: string;
   actions: string;
   latestAction: string;
   latestScans: string;
@@ -80,6 +83,9 @@ const enUS: DashboardMessages = {
   auditSummary: "Audit summary",
   recentHooks: "Recent hooks",
   recentAuditLines: "Recent audit lines",
+  diagnostics: "Diagnostics",
+  showDiagnostics: "Show diagnostics",
+  hideDiagnostics: "Hide diagnostics",
   actions: "Actions",
   latestAction: "Latest action result",
   latestScans: "Latest scans",
@@ -147,6 +153,9 @@ const zhCN: DashboardMessages = {
   auditSummary: "审计摘要",
   recentHooks: "最近 Hook 记录",
   recentAuditLines: "最近审计日志",
+  diagnostics: "诊断信息",
+  showDiagnostics: "显示诊断信息",
+  hideDiagnostics: "隐藏诊断信息",
   actions: "操作",
   latestAction: "最近操作结果",
   latestScans: "最近扫描结果",

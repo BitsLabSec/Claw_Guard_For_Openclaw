@@ -243,6 +243,10 @@ export function renderDashboardHtml(
         gap: 10px;
       }
 
+      .hidden {
+        display: none;
+      }
+
       button {
         appearance: none;
         border: 1px solid var(--line);
@@ -323,6 +327,7 @@ export function renderDashboardHtml(
             <button id="resume-btn">${escapeHtml(messages.resumeAction)}</button>
             <button id="config-scan-btn">${escapeHtml(messages.configScanAction)}</button>
             <button id="exposure-scan-btn">${escapeHtml(messages.exposureScanAction)}</button>
+            <button id="toggle-diagnostics-btn">${escapeHtml(messages.showDiagnostics)}</button>
           </div>
           <div id="action-state" class="loading" style="margin-top:12px;">${escapeHtml(messages.idle)}</div>
         </article>
@@ -361,13 +366,13 @@ export function renderDashboardHtml(
         </article>
       </section>
 
-      <section class="grid" style="margin-top: 18px;">
+      <section id="diagnostics-section" class="grid hidden" style="margin-top: 18px;">
         <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.recentHooks)}</div>
+          <div class="eyebrow">${escapeHtml(messages.diagnostics)} · ${escapeHtml(messages.recentHooks)}</div>
           <pre id="hooks-json">[]</pre>
         </article>
         <article class="panel">
-          <div class="eyebrow">${escapeHtml(messages.recentAuditLines)}</div>
+          <div class="eyebrow">${escapeHtml(messages.diagnostics)} · ${escapeHtml(messages.recentAuditLines)}</div>
           <pre id="audit-json">[]</pre>
         </article>
       </section>
@@ -377,6 +382,7 @@ export function renderDashboardHtml(
       const statusApiPath = ${JSON.stringify(statusApiPath)};
       const actionApiPath = ${JSON.stringify(actionApiPath)};
       const messages = ${JSON.stringify(messages)};
+      let diagnosticsVisible = false;
 
       function setActionState(text, isError) {
         const node = document.getElementById("action-state");
@@ -558,6 +564,13 @@ export function renderDashboardHtml(
       document.getElementById("resume-btn").addEventListener("click", () => invokeAction("resume"));
       document.getElementById("config-scan-btn").addEventListener("click", () => invokeAction("config-scan"));
       document.getElementById("exposure-scan-btn").addEventListener("click", () => invokeAction("exposure-scan"));
+      document.getElementById("toggle-diagnostics-btn").addEventListener("click", () => {
+        diagnosticsVisible = !diagnosticsVisible;
+        const section = document.getElementById("diagnostics-section");
+        const button = document.getElementById("toggle-diagnostics-btn");
+        section.classList.toggle("hidden", !diagnosticsVisible);
+        button.textContent = diagnosticsVisible ? messages.hideDiagnostics : messages.showDiagnostics;
+      });
 
       load();
     </script>
