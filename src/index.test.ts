@@ -142,10 +142,12 @@ describe("clawGuardPlugin uninstall command", () => {
     clawGuardPlugin.register(harness.api);
 
     expect(harness.commandMap.has("uninstall")).toBe(true);
+    expect(harness.commandMap.has("sec_config_scan")).toBe(true);
 
     const helpCommand = harness.commandMap.get("help_sec");
     expect(helpCommand).toBeDefined();
     expect(readTextResult(helpCommand?.handler({}))).toContain("/uninstall");
+    expect(readTextResult(helpCommand?.handler({}))).toContain("/sec_config_scan");
   });
 
   it("requires confirmation before delegating uninstall to the launcher", async () => {
