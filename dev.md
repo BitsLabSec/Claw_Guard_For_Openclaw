@@ -222,7 +222,36 @@ npm run build
 }
 ```
 
-### 7.2 通过 OpenClaw CLI 安装发布包（非源码开发路径）
+### 7.2 未安装状态下的自动化安装（Bootstrap，首版本地路径）
+
+当 Claw Guard 尚未安装时，不能依赖插件内部命令，需使用插件外安装器：
+
+```bash
+node ./scripts/bootstrap-install-openclaw-plugin.mjs --source local --path /absolute/path/to/Claw_Guard
+```
+
+或使用 npm script 别名：
+
+```bash
+npm run bootstrap:install -- --source local --path /absolute/path/to/Claw_Guard
+```
+
+若只有仓库地址，可让 OpenClaw 或运维脚本直接执行：
+
+```bash
+tmp_dir="$(mktemp -d)"
+git clone --depth 1 https://github.com/BitsLabSec/Claw_Guard.git "$tmp_dir/Claw_Guard"
+node "$tmp_dir/Claw_Guard/scripts/bootstrap-install-openclaw-plugin.mjs" --source local --path "$tmp_dir/Claw_Guard"
+```
+
+说明：
+
+- 首版安装链路统一走本地路径：`openclaw plugins install <local-path>`
+- 安装后默认执行 `openclaw doctor` 与 `openclaw gateway restart`
+- npm 参数接口已预留但未启用：`--source npm --spec <pkg>`
+- 给最终用户的 AI 安装提示模板：`OPENCLAW_AUTO_INSTALL_PROMPT.md`
+
+### 7.3 通过 OpenClaw CLI 安装发布包（非源码开发路径）
 
 ```bash
 openclaw plugins install <npm-package-name>
@@ -230,7 +259,7 @@ openclaw plugins install <npm-package-name>
 
 说明：本仓库当前主要以源码开发调试为主，建议优先 `plugins.load.paths` 方式。
 
-### 7.3 常见配置错误与修复
+### 7.4 常见配置错误与修复
 
 错误示例：
 

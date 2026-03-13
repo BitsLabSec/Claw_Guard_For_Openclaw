@@ -16,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run test"
+    "check": "npm run typecheck && npm run test",
+    "bootstrap:install": "node ./scripts/bootstrap-install-openclaw-plugin.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.5",
