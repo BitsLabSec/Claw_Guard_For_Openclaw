@@ -21,6 +21,17 @@ type DashboardStatus = {
     installInterception: boolean;
     intelUploadEnabled: boolean;
     intelFailClosed: boolean;
+    notificationsDefaultLocale: string | null;
+    autoUpgrade: {
+      enabled: boolean;
+      dailyTime: string | null;
+    };
+    pause: {
+      active: boolean;
+      killChildren: boolean;
+      killScope: string;
+      killGraceMs: number;
+    };
   };
   runtime: {
     paused: boolean;
@@ -287,6 +298,61 @@ export function renderDashboardHtml(
         gap: 10px;
       }
 
+      .settings-form {
+        display: grid;
+        gap: 14px;
+      }
+
+      .field-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+      }
+
+      .field {
+        display: grid;
+        gap: 8px;
+      }
+
+      .field label {
+        font-weight: 600;
+      }
+
+      .field input,
+      .field select {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font: inherit;
+        background: rgba(255, 255, 255, 0.84);
+        color: var(--ink);
+      }
+
+      .field small {
+        color: var(--muted);
+      }
+
+      .field.checkbox {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 48px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.72);
+      }
+
+      .field.checkbox label {
+        font-weight: 600;
+      }
+
+      .field.checkbox input {
+        width: auto;
+        margin: 0;
+      }
+
       .sidebar {
         position: sticky;
         top: 24px;
@@ -504,6 +570,70 @@ export function renderDashboardHtml(
             <section class="grid">
               <article class="panel">
                 <div class="eyebrow">${escapeHtml(messages.latestScans)} · ${escapeHtml(messages.configScan)}</div>
+                <form id="settings-form" class="settings-form" style="margin-bottom: 16px;">
+                  <div class="field-grid">
+                    <div class="field checkbox">
+                      <input id="settings-enabled" type="checkbox">
+                      <label for="settings-enabled">${escapeHtml(messages.enabled)}</label>
+                    </div>
+                    <div class="field">
+                      <label for="settings-mode">${escapeHtml(messages.mode)}</label>
+                      <select id="settings-mode">
+                        <option value="enforce">enforce</option>
+                        <option value="audit">audit</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="settings-default-locale">${escapeHtml(messages.language)}</label>
+                      <input id="settings-default-locale" type="text" placeholder="zh-CN / en-US">
+                      <small>${escapeHtml(messages.plugin)}</small>
+                    </div>
+                    <div class="field">
+                      <label for="settings-auto-upgrade-time">Auto Upgrade Time</label>
+                      <input id="settings-auto-upgrade-time" type="text" placeholder="03:30">
+                    </div>
+                    <div class="field">
+                      <label for="settings-kill-scope">Pause Kill Scope</label>
+                      <select id="settings-kill-scope">
+                        <option value="managed">managed</option>
+                        <option value="descendants">descendants</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="settings-kill-grace">Pause Kill Grace Ms</label>
+                      <input id="settings-kill-grace" type="number" min="0" max="60000" step="100">
+                    </div>
+                  </div>
+                  <div class="field-grid">
+                    <div class="field checkbox">
+                      <input id="settings-install-interception" type="checkbox">
+                      <label for="settings-install-interception">${escapeHtml(messages.installInterception)}</label>
+                    </div>
+                    <div class="field checkbox">
+                      <input id="settings-intel-upload" type="checkbox">
+                      <label for="settings-intel-upload">${escapeHtml(messages.intelUpload)}</label>
+                    </div>
+                    <div class="field checkbox">
+                      <input id="settings-intel-fail-closed" type="checkbox">
+                      <label for="settings-intel-fail-closed">${escapeHtml(messages.failClosed)}</label>
+                    </div>
+                    <div class="field checkbox">
+                      <input id="settings-auto-upgrade-enabled" type="checkbox">
+                      <label for="settings-auto-upgrade-enabled">Auto Upgrade</label>
+                    </div>
+                    <div class="field checkbox">
+                      <input id="settings-pause-active" type="checkbox">
+                      <label for="settings-pause-active">${escapeHtml(messages.paused)}</label>
+                    </div>
+                    <div class="field checkbox">
+                      <input id="settings-kill-children" type="checkbox">
+                      <label for="settings-kill-children">Pause Kill Children</label>
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button id="save-settings-btn" type="submit" class="primary">Save settings</button>
+                  </div>
+                </form>
                 <div id="config-scan-summary" class="stack">
                   <div class="summary-card"><p>${escapeHtml(messages.noScanYet)}</p></div>
                 </div>
@@ -572,6 +702,48 @@ export function renderDashboardHtml(
       function setBadge(target, ok, text) {
         target.className = "badge " + (ok ? "ok" : "warn");
         target.textContent = text;
+      }
+
+      function bindSettingsForm(data) {
+        document.getElementById("settings-enabled").checked = Boolean(data.config.enabled);
+        document.getElementById("settings-mode").value = String(data.config.mode || "enforce");
+        document.getElementById("settings-default-locale").value = data.config.notificationsDefaultLocale || "";
+        document.getElementById("settings-install-interception").checked = Boolean(data.config.installInterception);
+        document.getElementById("settings-intel-upload").checked = Boolean(data.config.intelUploadEnabled);
+        document.getElementById("settings-intel-fail-closed").checked = Boolean(data.config.intelFailClosed);
+        document.getElementById("settings-auto-upgrade-enabled").checked = Boolean(data.config.autoUpgrade.enabled);
+        document.getElementById("settings-auto-upgrade-time").value = data.config.autoUpgrade.dailyTime || "";
+        document.getElementById("settings-pause-active").checked = Boolean(data.config.pause.active);
+        document.getElementById("settings-kill-children").checked = Boolean(data.config.pause.killChildren);
+        document.getElementById("settings-kill-scope").value = String(data.config.pause.killScope || "managed");
+        document.getElementById("settings-kill-grace").value = String(data.config.pause.killGraceMs ?? 3000);
+      }
+
+      function collectSettingsPayload() {
+        return {
+          enabled: document.getElementById("settings-enabled").checked,
+          mode: document.getElementById("settings-mode").value,
+          notifications: {
+            defaultLocale: document.getElementById("settings-default-locale").value.trim(),
+          },
+          intercept: {
+            installOperations: document.getElementById("settings-install-interception").checked,
+          },
+          intel: {
+            uploadEnabled: document.getElementById("settings-intel-upload").checked,
+            failClosed: document.getElementById("settings-intel-fail-closed").checked,
+          },
+          autoUpgrade: {
+            enabled: document.getElementById("settings-auto-upgrade-enabled").checked,
+            dailyTime: document.getElementById("settings-auto-upgrade-time").value.trim(),
+          },
+          pause: {
+            active: document.getElementById("settings-pause-active").checked,
+            killChildren: document.getElementById("settings-kill-children").checked,
+            killScope: document.getElementById("settings-kill-scope").value,
+            killGraceMs: Number(document.getElementById("settings-kill-grace").value || "0"),
+          },
+        };
       }
 
       function renderSummaryCards(target, cards) {
@@ -663,6 +835,7 @@ export function renderDashboardHtml(
             [messages.failClosed, data.config.intelFailClosed ? messages.yes : messages.no],
             [messages.plugin, data.pluginName + (data.version ? " v" + data.version : "")],
           ]);
+          bindSettingsForm(data);
 
           setStats(document.getElementById("stats"), data.audit.summary);
           document.getElementById("hooks-json").textContent = JSON.stringify(data.hooks.recent, null, 2);
@@ -718,6 +891,33 @@ export function renderDashboardHtml(
         }
       }
 
+      async function saveSettings() {
+        const buttons = Array.from(document.querySelectorAll("button"));
+        for (const button of buttons) button.disabled = true;
+        setActionState("Saving settings...", false);
+        try {
+          const response = await fetch(actionApiPath + "/settings", {
+            method: "POST",
+            headers: {
+              "Accept": "application/json",
+              "Content-Type": "application/json",
+            },
+            credentials: "same-origin",
+            body: JSON.stringify(collectSettingsPayload()),
+          });
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(JSON.stringify(payload));
+          }
+          setActionState("Settings saved", false);
+          await load();
+        } catch (err) {
+          setActionState(messages.requestFailed + " " + String(err), true);
+        } finally {
+          for (const button of buttons) button.disabled = false;
+        }
+      }
+
       document.getElementById("refresh-btn").addEventListener("click", () => load());
       document.getElementById("pause-btn").addEventListener("click", () => invokeAction("pause"));
       document.getElementById("resume-btn").addEventListener("click", () => invokeAction("resume"));
@@ -733,6 +933,10 @@ export function renderDashboardHtml(
       for (const button of document.querySelectorAll(".nav-button")) {
         button.addEventListener("click", () => switchView(button.dataset.viewTarget || "overview"));
       }
+      document.getElementById("settings-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        void saveSettings();
+      });
       document.getElementById("locale-select").addEventListener("change", (event) => {
         const value = event.target && event.target.value ? String(event.target.value) : messages.locale;
         const nextUrl = new URL(window.location.href);

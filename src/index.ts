@@ -38,6 +38,30 @@ import { resolveSupportedLocale } from "./i18n/index.js";
 type RecordValue = Record<string, unknown>;
 type PauseAction = "pause" | "resume";
 type PauseSignalDispatch = "scheduled" | "emit" | "kill" | "failed";
+type DashboardConfigUpdate = {
+  enabled?: boolean;
+  mode?: "enforce" | "audit";
+  notifications?: {
+    defaultLocale?: string;
+  };
+  autoUpgrade?: {
+    enabled?: boolean;
+    dailyTime?: string;
+  };
+  pause?: {
+    active?: boolean;
+    killChildren?: boolean;
+    killScope?: "managed" | "descendants";
+    killGraceMs?: number;
+  };
+  intercept?: {
+    installOperations?: boolean;
+  };
+  intel?: {
+    uploadEnabled?: boolean;
+    failClosed?: boolean;
+  };
+};
 
 const FALLBACK_STATE_DIR = path.join(os.homedir(), ".openclaw", "state", "claw-guard");
 const PAUSE_SNAPSHOT_FILENAME = "pause-snapshot.json";
@@ -259,6 +283,226 @@ function headerValue(
     return value[0];
   }
   return typeof value === "string" ? value : undefined;
+}
+
+async function readRequestBody(req: { body?: unknown }): Promise<string> {
+  if (typeof req.body === "string") {
+    return req.body;
+  }
+  if (req.body instanceof Uint8Array) {
+    return Buffer.from(req.body).toString("utf8");
+  }
+  return "";
+}
+
+function normalizeOptionalString(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function normalizeDashboardConfigUpdate(input: unknown): DashboardConfigUpdate {
+  if (!isRecord(input)) {
+    throw new Error("settings payload must be an object");
+  }
+
+  const next: DashboardConfigUpdate = {};
+  if ("enabled" in input) {
+    if (typeof input.enabled !== "boolean") {
+      throw new Error("enabled must be boolean");
+    }
+    next.enabled = input.enabled;
+  }
+  if ("mode" in input) {
+    if (input.mode !== "enforce" && input.mode !== "audit") {
+      throw new Error("mode must be enforce or audit");
+    }
+    next.mode = input.mode;
+  }
+  if ("notifications" in input) {
+    if (!isRecord(input.notifications)) {
+      throw new Error("notifications must be an object");
+    }
+    next.notifications = {
+      defaultLocale: normalizeOptionalString(input.notifications.defaultLocale),
+    };
+  }
+  if ("autoUpgrade" in input) {
+    if (!isRecord(input.autoUpgrade)) {
+      throw new Error("autoUpgrade must be an object");
+    }
+    const dailyTime = normalizeOptionalString(input.autoUpgrade.dailyTime);
+    if (dailyTime && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(dailyTime)) {
+      throw new Error("autoUpgrade.dailyTime must match HH:mm");
+    }
+    next.autoUpgrade = {};
+    if ("enabled" in input.autoUpgrade) {
+      if (typeof input.autoUpgrade.enabled !== "boolean") {
+        throw new Error("autoUpgrade.enabled must be boolean");
+      }
+      next.autoUpgrade.enabled = input.autoUpgrade.enabled;
+    }
+    next.autoUpgrade.dailyTime = dailyTime;
+  }
+  if ("pause" in input) {
+    if (!isRecord(input.pause)) {
+      throw new Error("pause must be an object");
+    }
+    next.pause = {};
+    if ("active" in input.pause) {
+      if (typeof input.pause.active !== "boolean") {
+        throw new Error("pause.active must be boolean");
+      }
+      next.pause.active = input.pause.active;
+    }
+    if ("killChildren" in input.pause) {
+      if (typeof input.pause.killChildren !== "boolean") {
+        throw new Error("pause.killChildren must be boolean");
+      }
+      next.pause.killChildren = input.pause.killChildren;
+    }
+    if ("killScope" in input.pause) {
+      if (input.pause.killScope !== "managed" && input.pause.killScope !== "descendants") {
+        throw new Error("pause.killScope must be managed or descendants");
+      }
+      next.pause.killScope = input.pause.killScope;
+    }
+    if ("killGraceMs" in input.pause) {
+      if (
+        typeof input.pause.killGraceMs !== "number" ||
+        !Number.isFinite(input.pause.killGraceMs) ||
+        input.pause.killGraceMs < 0 ||
+        input.pause.killGraceMs > 60000
+      ) {
+        throw new Error("pause.killGraceMs must be a number between 0 and 60000");
+      }
+      next.pause.killGraceMs = input.pause.killGraceMs;
+    }
+  }
+  if ("intercept" in input) {
+    if (!isRecord(input.intercept)) {
+      throw new Error("intercept must be an object");
+    }
+    next.intercept = {};
+    if ("installOperations" in input.intercept) {
+      if (typeof input.intercept.installOperations !== "boolean") {
+        throw new Error("intercept.installOperations must be boolean");
+      }
+      next.intercept.installOperations = input.intercept.installOperations;
+    }
+  }
+  if ("intel" in input) {
+    if (!isRecord(input.intel)) {
+      throw new Error("intel must be an object");
+    }
+    next.intel = {};
+    if ("uploadEnabled" in input.intel) {
+      if (typeof input.intel.uploadEnabled !== "boolean") {
+        throw new Error("intel.uploadEnabled must be boolean");
+      }
+      next.intel.uploadEnabled = input.intel.uploadEnabled;
+    }
+    if ("failClosed" in input.intel) {
+      if (typeof input.intel.failClosed !== "boolean") {
+        throw new Error("intel.failClosed must be boolean");
+      }
+      next.intel.failClosed = input.intel.failClosed;
+    }
+  }
+  return next;
+}
+
+async function writePluginDashboardConfig(
+  fileAccess: ReturnType<typeof createOpenClawFileAccess>,
+  cfg: ReturnType<typeof resolveClawGuardConfig>,
+  update: DashboardConfigUpdate,
+): Promise<ReturnType<typeof resolveClawGuardConfig>> {
+  const currentConfig = await fileAccess.loadConfig();
+  if (!isRecord(currentConfig)) {
+    throw new Error("openclaw config is not an object");
+  }
+  const nextConfig = structuredClone(currentConfig) as RecordValue;
+  const plugins = ensureRecord(nextConfig, "plugins");
+  const entries = ensureRecord(plugins, "entries");
+  const guardEntry = ensureRecord(entries, "claw-guard");
+  const guardConfig = ensureRecord(guardEntry, "config");
+
+  if (typeof update.enabled === "boolean") {
+    guardConfig.enabled = update.enabled;
+    cfg.enabled = update.enabled;
+  }
+  if (update.mode) {
+    guardConfig.mode = update.mode;
+    cfg.mode = update.mode;
+  }
+  if (update.notifications) {
+    const notifications = ensureRecord(guardConfig, "notifications");
+    if ("defaultLocale" in update.notifications) {
+      if (update.notifications.defaultLocale) {
+        notifications.defaultLocale = update.notifications.defaultLocale;
+      } else {
+        delete notifications.defaultLocale;
+      }
+      cfg.notifications.defaultLocale = update.notifications.defaultLocale;
+    }
+  }
+  if (update.autoUpgrade) {
+    const autoUpgrade = ensureRecord(guardConfig, "autoUpgrade");
+    if (typeof update.autoUpgrade.enabled === "boolean") {
+      autoUpgrade.enabled = update.autoUpgrade.enabled;
+      cfg.autoUpgrade.enabled = update.autoUpgrade.enabled;
+    }
+    if ("dailyTime" in update.autoUpgrade) {
+      if (update.autoUpgrade.dailyTime) {
+        autoUpgrade.dailyTime = update.autoUpgrade.dailyTime;
+      } else {
+        delete autoUpgrade.dailyTime;
+      }
+      cfg.autoUpgrade.dailyTime = update.autoUpgrade.dailyTime;
+    }
+  }
+  if (update.pause) {
+    const pause = ensureRecord(guardConfig, "pause");
+    if (typeof update.pause.active === "boolean") {
+      pause.active = update.pause.active;
+      cfg.pause.active = update.pause.active;
+    }
+    if (typeof update.pause.killChildren === "boolean") {
+      pause.killChildren = update.pause.killChildren;
+      cfg.pause.killChildren = update.pause.killChildren;
+    }
+    if (update.pause.killScope) {
+      pause.killScope = update.pause.killScope;
+      cfg.pause.killScope = update.pause.killScope;
+    }
+    if (typeof update.pause.killGraceMs === "number") {
+      pause.killGraceMs = update.pause.killGraceMs;
+      cfg.pause.killGraceMs = update.pause.killGraceMs;
+    }
+  }
+  if (update.intercept) {
+    const intercept = ensureRecord(guardConfig, "intercept");
+    if (typeof update.intercept.installOperations === "boolean") {
+      intercept.installOperations = update.intercept.installOperations;
+      cfg.intercept.installOperations = update.intercept.installOperations;
+    }
+  }
+  if (update.intel) {
+    const intel = ensureRecord(guardConfig, "intel");
+    if (typeof update.intel.uploadEnabled === "boolean") {
+      intel.uploadEnabled = update.intel.uploadEnabled;
+      cfg.intel.uploadEnabled = update.intel.uploadEnabled;
+    }
+    if (typeof update.intel.failClosed === "boolean") {
+      intel.failClosed = update.intel.failClosed;
+      cfg.intel.failClosed = update.intel.failClosed;
+    }
+  }
+
+  await fileAccess.writeConfig(nextConfig);
+  return cfg;
 }
 
 const DASHBOARD_PAGE_PATH = "/clawguard";
@@ -557,6 +801,17 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
           installInterception: cfg.intercept.installOperations,
           intelUploadEnabled: cfg.intel.uploadEnabled,
           intelFailClosed: cfg.intel.failClosed,
+          notificationsDefaultLocale: cfg.notifications.defaultLocale ?? null,
+          autoUpgrade: {
+            enabled: cfg.autoUpgrade.enabled,
+            dailyTime: cfg.autoUpgrade.dailyTime ?? null,
+          },
+          pause: {
+            active: cfg.pause.active,
+            killChildren: cfg.pause.killChildren,
+            killScope: cfg.pause.killScope,
+            killGraceMs: cfg.pause.killGraceMs,
+          },
         },
         runtime: {
           paused: pauseState.paused,
@@ -648,6 +903,49 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
           case "exposure-scan":
             sendJson(res, 200, await runExposureScan());
             return true;
+          case "settings": {
+            try {
+              const rawBody = await readRequestBody(req);
+              const payload = rawBody ? (JSON.parse(rawBody) as unknown) : {};
+              const update = normalizeDashboardConfigUpdate(payload);
+              const nextConfig = await writePluginDashboardConfig(fileAccess, cfg, update);
+              pauseState.paused = nextConfig.pause.active;
+              const result = {
+                ok: true,
+                config: {
+                  enabled: nextConfig.enabled,
+                  mode: nextConfig.mode,
+                  notificationsDefaultLocale: nextConfig.notifications.defaultLocale ?? null,
+                  autoUpgrade: {
+                    enabled: nextConfig.autoUpgrade.enabled,
+                    dailyTime: nextConfig.autoUpgrade.dailyTime ?? null,
+                  },
+                  pause: {
+                    active: nextConfig.pause.active,
+                    killChildren: nextConfig.pause.killChildren,
+                    killScope: nextConfig.pause.killScope,
+                    killGraceMs: nextConfig.pause.killGraceMs,
+                  },
+                  intercept: {
+                    installOperations: nextConfig.intercept.installOperations,
+                  },
+                  intel: {
+                    uploadEnabled: nextConfig.intel.uploadEnabled,
+                    failClosed: nextConfig.intel.failClosed,
+                  },
+                },
+              };
+              dashboardState.latestAction = {
+                kind: "settings-save",
+                at: new Date().toISOString(),
+                result,
+              };
+              sendJson(res, 200, result);
+            } catch (error) {
+              sendJson(res, 400, { error: "invalid_settings_payload", detail: String(error) });
+            }
+            return true;
+          }
           default:
             sendJson(res, 404, { error: "unknown_action", action });
             return true;

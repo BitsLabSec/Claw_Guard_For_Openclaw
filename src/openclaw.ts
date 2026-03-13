@@ -32,7 +32,7 @@ export type OpenClawPluginHttpRouteAuth = "gateway" | "plugin";
 export type OpenClawPluginHttpRouteMatch = "exact" | "prefix";
 
 export type OpenClawPluginHttpRouteHandler = (
-  req: { method?: string; url?: string; headers?: Record<string, string | string[] | undefined> },
+  req: { method?: string; url?: string; headers?: Record<string, string | string[] | undefined>; body?: unknown },
   res: {
     statusCode: number;
     setHeader: (name: string, value: string) => void;

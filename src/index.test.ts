@@ -316,7 +316,8 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(handled).toBe(true);
     expect(response.res.statusCode).toBe(200);
     expect(response.getHeader("content-type")).toContain("text/html");
-    expect(response.getBody()).toContain("Claw Guard dashboard prototype");
+    expect(response.getBody()).toContain("Claw Guard");
+    expect(response.getBody()).toContain("Bitslab");
     expect(response.getBody()).toContain("/clawguard/api/status");
     expect(response.getBody()).toContain("/clawguard/api/action");
     expect(response.getBody()).toContain("pause-btn");
@@ -390,8 +391,8 @@ describe("clawGuardPlugin uninstall command", () => {
 
     expect(handled).toBe(true);
     expect(response.res.statusCode).toBe(200);
-    expect(response.getBody()).toContain("Claw Guard 页面原型");
-    expect(response.getBody()).toContain("在同一个 OpenClaw gateway 中查看安全状态");
+    expect(response.getBody()).toContain("安全控制台");
+    expect(response.getBody()).toContain("由 Bitslab 开发");
   });
 
   it("prefers lang query over accept-language for dashboard html", async () => {
@@ -411,7 +412,7 @@ describe("clawGuardPlugin uninstall command", () => {
 
     expect(handled).toBe(true);
     expect(response.res.statusCode).toBe(200);
-    expect(response.getBody()).toContain("Claw Guard dashboard prototype");
+    expect(response.getBody()).toContain("Claw Guard");
     expect(response.getBody()).toContain('option value="en-US" selected="selected"');
   });
 
@@ -431,7 +432,7 @@ describe("clawGuardPlugin uninstall command", () => {
 
     expect(handled).toBe(true);
     expect(response.res.statusCode).toBe(200);
-    expect(response.getBody()).toContain("Claw Guard ダッシュボード試作");
+    expect(response.getBody()).toContain("Developed by Bitslab");
     expect(response.getBody()).toContain("表示言語");
     expect(response.getBody()).toContain('option value="ja-JP" selected="selected"');
   });
@@ -463,6 +464,61 @@ describe("clawGuardPlugin uninstall command", () => {
 
     expect(payload.dashboard.latestAction?.kind).toBe("config-scan");
     expect(payload.dashboard.latestScans.config).not.toBeNull();
+  });
+
+  it("saves dashboard settings back into claw-guard plugin config", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const actionRoute = harness.routeMap.get("/clawguard/api/action");
+    const actionResponse = createMockResponse();
+    const handled = await actionRoute?.handler(
+      {
+        method: "POST",
+        url: "/clawguard/api/action/settings",
+        body: JSON.stringify({
+          enabled: true,
+          mode: "audit",
+          notifications: { defaultLocale: "zh-CN" },
+          intercept: { installOperations: false },
+          intel: { uploadEnabled: false, failClosed: true },
+          autoUpgrade: { enabled: true, dailyTime: "03:30" },
+          pause: { active: true, killChildren: false, killScope: "descendants", killGraceMs: 4500 },
+        }),
+      },
+      actionResponse.res,
+    );
+
+    expect(handled).toBe(true);
+    expect(actionResponse.res.statusCode).toBe(200);
+
+    const savedConfig = harness.getCurrentConfig() as {
+      plugins: {
+        entries: {
+          "claw-guard": {
+            config: {
+              enabled: boolean;
+              mode: string;
+              notifications: { defaultLocale: string };
+              intercept: { installOperations: boolean };
+              intel: { uploadEnabled: boolean; failClosed: boolean };
+              autoUpgrade: { enabled: boolean; dailyTime: string };
+              pause: { active: boolean; killChildren: boolean; killScope: string; killGraceMs: number };
+            };
+          };
+        };
+      };
+    };
+
+    expect(savedConfig.plugins.entries["claw-guard"].config).toMatchObject({
+      enabled: true,
+      mode: "audit",
+      notifications: { defaultLocale: "zh-CN" },
+      intercept: { installOperations: false },
+      intel: { uploadEnabled: false, failClosed: true },
+      autoUpgrade: { enabled: true, dailyTime: "03:30" },
+      pause: { active: true, killChildren: false, killScope: "descendants", killGraceMs: 4500 },
+    });
   });
 
   it("returns structured audit tail and block stats", async () => {
