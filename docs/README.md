@@ -6,6 +6,7 @@ Files:
 
 - `architecture.md`: plugin structure, runtime flow, and security decisions
 - `configuration.md`: manifest config model, dashboard, i18n, and command surface
+- `release.md`: local packaging and GitHub Release workflow
 - `server-api.md`: HTTP contract between `Claw_Guard` and `Claw_Guard_Server`
 
 Scope:

@@ -21,6 +21,8 @@
   "scripts": {
     "build": "node ./scripts/build-dashboard.mjs && tsc -p tsconfig.json && node ./scripts/sync-plugin-manifest.mjs",
     "build:dashboard": "node ./scripts/build-dashboard.mjs",
+    "release:pack": "node ./scripts/create-release-archive.mjs",
+    "release:version": "node ./scripts/set-release-version.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node ./scripts/build-dashboard.mjs && vitest run",
     "test:watch": "node ./scripts/build-dashboard.mjs && vitest",
