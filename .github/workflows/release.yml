@@ -53,11 +53,8 @@ jobs:
       - name: Create release archive
         shell: bash
         run: |
-          mkdir -p release
-          ARCHIVE="claw-guard-${{ steps.meta.outputs.tag }}.zip"
-          cd dist
-          zip -r "../release/${ARCHIVE}" .
-          cd ..
+          npm run release:pack
+          ARCHIVE="claw-guard-v${{ steps.meta.outputs.version }}.zip"
           echo "ARCHIVE_NAME=${ARCHIVE}" >> "$GITHUB_ENV"
 
       - name: Publish GitHub release
