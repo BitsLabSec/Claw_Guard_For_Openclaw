@@ -1,12 +1,11 @@
 {
-  "name": "claw-guard",
+  "name": "@bitslab/clawguard",
   "version": "0.0.1",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
     "index.ts",
-    "src",
     "dist",
     "openclaw.plugin.json"
   ],
