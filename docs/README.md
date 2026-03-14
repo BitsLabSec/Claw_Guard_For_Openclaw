@@ -20,3 +20,8 @@ Current product direction:
 - Keep local rules usable without the server.
 - Allow remote policy rollout through a small HTTP contract.
 - Expose runtime state through commands and the built-in dashboard.
+
+Build note:
+
+- The dashboard UI is implemented with Preact in `src/dashboard-app/`.
+- `npm run build` and `npm test` both bundle dashboard assets before compiling or testing the plugin.

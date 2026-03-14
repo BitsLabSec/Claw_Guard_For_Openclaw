@@ -81,8 +81,15 @@ Typical behavior:
 Routes:
 
 - `GET /clawguard`
+- `GET /clawguard/assets/:asset`
 - `GET /clawguard/api/status`
 - `POST /clawguard/api/action/:action`
+
+Implementation notes:
+
+- `src/dashboard/http.ts` now serves a minimal HTML shell plus bootstrap JSON.
+- The interactive dashboard UI is a Preact app under `src/dashboard-app/`.
+- `npm run build` first bundles the dashboard into `dashboard-assets/`, then copies those assets into `dist/dashboard-assets/` so the compiled plugin remains loadable from built output.
 
 Supported dashboard actions:
 

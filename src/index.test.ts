@@ -299,10 +299,13 @@ describe("clawGuardPlugin uninstall command", () => {
     clawGuardPlugin.register(harness.api);
 
     const pageRoute = harness.routeMap.get("/clawguard");
+    const assetRoute = harness.routeMap.get("/clawguard/assets");
     const statusRoute = harness.routeMap.get("/clawguard/api/status");
     const actionRoute = harness.routeMap.get("/clawguard/api/action");
 
     expect(pageRoute?.auth).toBe("gateway");
+    expect(assetRoute?.auth).toBe("gateway");
+    expect(assetRoute?.match).toBe("prefix");
     expect(statusRoute?.auth).toBe("gateway");
     expect(actionRoute?.auth).toBe("gateway");
     expect(actionRoute?.match).toBe("prefix");
@@ -320,13 +323,10 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(response.getBody()).toContain("Bitslab");
     expect(response.getBody()).toContain("/clawguard/api/status");
     expect(response.getBody()).toContain("/clawguard/api/action");
-    expect(response.getBody()).toContain("pause-btn");
-    expect(response.getBody()).toContain("latest-action-summary");
-    expect(response.getBody()).toContain("<details");
-    expect(response.getBody()).toContain("toggle-diagnostics-btn");
-    expect(response.getBody()).toContain('id="diagnostics-section" class="grid hidden"');
-    expect(response.getBody()).toContain('id="locale-select"');
-    expect(response.getBody()).toContain('option value="zh-CN"');
+    expect(response.getBody()).toContain('id="clawguard-bootstrap"');
+    expect(response.getBody()).toContain("/clawguard/assets/dashboard.js");
+    expect(response.getBody()).toContain("/clawguard/assets/dashboard.css");
+    expect(response.getBody()).toContain('id="clawguard-root"');
   });
 
   it("serves dashboard status json with runtime state", async () => {
@@ -413,7 +413,7 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(handled).toBe(true);
     expect(response.res.statusCode).toBe(200);
     expect(response.getBody()).toContain("Claw Guard");
-    expect(response.getBody()).toContain('option value="en-US" selected="selected"');
+    expect(response.getBody()).toContain('"locale":"en-US"');
   });
 
   it("renders ja-JP dashboard copy instead of falling back to english", async () => {
@@ -434,7 +434,24 @@ describe("clawGuardPlugin uninstall command", () => {
     expect(response.res.statusCode).toBe(200);
     expect(response.getBody()).toContain("Developed by Bitslab");
     expect(response.getBody()).toContain("表示言語");
-    expect(response.getBody()).toContain('option value="ja-JP" selected="selected"');
+    expect(response.getBody()).toContain('"locale":"ja-JP"');
+  });
+
+  it("serves dashboard assets from the plugin asset route", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+
+    const assetRoute = harness.routeMap.get("/clawguard/assets");
+    const response = createMockResponse();
+    const handled = await assetRoute?.handler(
+      { method: "GET", url: "/clawguard/assets/dashboard.js" },
+      response.res,
+    );
+
+    expect(handled).toBe(true);
+    expect(response.res.statusCode).toBe(200);
+    expect(response.getHeader("content-type")).toContain("application/javascript");
+    expect(response.getBody()).toContain("clawguard-root");
   });
 
   it("runs dashboard actions through the action api and exposes latest results in status", async () => {

@@ -55,6 +55,11 @@ export type DashboardMessages = {
   installInterception: string;
   intelUpload: string;
   failClosed: string;
+  autoUpgrade: string;
+  autoUpgradeTime: string;
+  pauseKillScope: string;
+  pauseKillGraceMs: string;
+  pauseKillChildren: string;
   plugin: string;
   blocked: string;
   warned: string;
@@ -69,10 +74,13 @@ export type DashboardMessages = {
   running: string;
   idle: string;
   requestFailed: string;
+  savingSettings: string;
+  settingsSaved: string;
   noActionYet: string;
   noScanYet: string;
   configScan: string;
   exposureScan: string;
+  saveSettings: string;
   ok: string;
   failed: string;
 };
@@ -134,6 +142,11 @@ const enUS: DashboardMessages = {
   installInterception: "Install interception",
   intelUpload: "Intel upload",
   failClosed: "Fail closed",
+  autoUpgrade: "Auto Upgrade",
+  autoUpgradeTime: "Auto Upgrade Time",
+  pauseKillScope: "Pause Kill Scope",
+  pauseKillGraceMs: "Pause Kill Grace Ms",
+  pauseKillChildren: "Pause Kill Children",
   plugin: "Plugin",
   blocked: "Blocked",
   warned: "Warned",
@@ -148,10 +161,13 @@ const enUS: DashboardMessages = {
   running: "Running...",
   idle: "Idle",
   requestFailed: "Request failed:",
+  savingSettings: "Saving settings...",
+  settingsSaved: "Settings saved",
   noActionYet: "No action has been triggered from this page yet.",
   noScanYet: "No scan result captured yet.",
   configScan: "Config scan",
   exposureScan: "Exposure scan",
+  saveSettings: "Save settings",
   ok: "OK",
   failed: "Failed",
 };
@@ -213,6 +229,11 @@ const zhCN: DashboardMessages = {
   installInterception: "安装拦截",
   intelUpload: "情报上传",
   failClosed: "失败即阻断",
+  autoUpgrade: "自动升级",
+  autoUpgradeTime: "自动升级时间",
+  pauseKillScope: "暂停终止范围",
+  pauseKillGraceMs: "暂停终止宽限毫秒",
+  pauseKillChildren: "暂停时终止子进程",
   plugin: "插件",
   blocked: "阻断",
   warned: "告警",
@@ -227,10 +248,13 @@ const zhCN: DashboardMessages = {
   running: "执行中...",
   idle: "空闲",
   requestFailed: "请求失败：",
+  savingSettings: "正在保存配置...",
+  settingsSaved: "配置已保存",
   noActionYet: "这个页面还没有触发过操作。",
   noScanYet: "还没有记录扫描结果。",
   configScan: "配置扫描",
   exposureScan: "暴露扫描",
+  saveSettings: "保存配置",
   ok: "成功",
   failed: "失败",
 };
@@ -292,6 +316,11 @@ const jaJP: DashboardMessages = {
   installInterception: "インストール遮断",
   intelUpload: "情報アップロード",
   failClosed: "失敗時遮断",
+  autoUpgrade: "Auto Upgrade",
+  autoUpgradeTime: "Auto Upgrade Time",
+  pauseKillScope: "Pause Kill Scope",
+  pauseKillGraceMs: "Pause Kill Grace Ms",
+  pauseKillChildren: "Pause Kill Children",
   plugin: "プラグイン",
   blocked: "遮断",
   warned: "警告",
@@ -306,10 +335,13 @@ const jaJP: DashboardMessages = {
   running: "実行中...",
   idle: "待機中",
   requestFailed: "リクエスト失敗:",
+  savingSettings: "Saving settings...",
+  settingsSaved: "Settings saved",
   noActionYet: "このページからまだ操作は実行されていません。",
   noScanYet: "まだスキャン結果はありません。",
   configScan: "設定スキャン",
   exposureScan: "公開露出スキャン",
+  saveSettings: "Save settings",
   ok: "成功",
   failed: "失敗",
 };
@@ -371,6 +403,11 @@ const koKR: DashboardMessages = {
   installInterception: "설치 차단",
   intelUpload: "인텔 업로드",
   failClosed: "실패 시 차단",
+  autoUpgrade: "Auto Upgrade",
+  autoUpgradeTime: "Auto Upgrade Time",
+  pauseKillScope: "Pause Kill Scope",
+  pauseKillGraceMs: "Pause Kill Grace Ms",
+  pauseKillChildren: "Pause Kill Children",
   plugin: "플러그인",
   blocked: "차단",
   warned: "경고",
@@ -385,10 +422,13 @@ const koKR: DashboardMessages = {
   running: "실행 중...",
   idle: "대기 중",
   requestFailed: "요청 실패:",
+  savingSettings: "Saving settings...",
+  settingsSaved: "Settings saved",
   noActionYet: "이 페이지에서 아직 작업을 실행하지 않았습니다.",
   noScanYet: "아직 스캔 결과가 없습니다.",
   configScan: "설정 스캔",
   exposureScan: "노출 스캔",
+  saveSettings: "Save settings",
   ok: "성공",
   failed: "실패",
 };
@@ -450,6 +490,11 @@ const frFR: DashboardMessages = {
   installInterception: "Blocage des installations",
   intelUpload: "Televersement intel",
   failClosed: "Blocage en cas d'echec",
+  autoUpgrade: "Auto Upgrade",
+  autoUpgradeTime: "Auto Upgrade Time",
+  pauseKillScope: "Pause Kill Scope",
+  pauseKillGraceMs: "Pause Kill Grace Ms",
+  pauseKillChildren: "Pause Kill Children",
   plugin: "Plugin",
   blocked: "Bloque",
   warned: "Averti",
@@ -464,10 +509,13 @@ const frFR: DashboardMessages = {
   running: "Execution...",
   idle: "Inactif",
   requestFailed: "Echec de la requete :",
+  savingSettings: "Saving settings...",
+  settingsSaved: "Settings saved",
   noActionYet: "Aucune action n'a encore ete declenchee depuis cette page.",
   noScanYet: "Aucun resultat de scan pour le moment.",
   configScan: "Scan config",
   exposureScan: "Scan d'exposition",
+  saveSettings: "Save settings",
   ok: "OK",
   failed: "Echec",
 };
@@ -529,6 +577,11 @@ const deDE: DashboardMessages = {
   installInterception: "Installationsblockierung",
   intelUpload: "Intel-Upload",
   failClosed: "Bei Fehler blockieren",
+  autoUpgrade: "Auto Upgrade",
+  autoUpgradeTime: "Auto Upgrade Time",
+  pauseKillScope: "Pause Kill Scope",
+  pauseKillGraceMs: "Pause Kill Grace Ms",
+  pauseKillChildren: "Pause Kill Children",
   plugin: "Plugin",
   blocked: "Blockiert",
   warned: "Gewarnt",
@@ -543,10 +596,13 @@ const deDE: DashboardMessages = {
   running: "Wird ausgefuehrt...",
   idle: "Leerlauf",
   requestFailed: "Anfrage fehlgeschlagen:",
+  savingSettings: "Saving settings...",
+  settingsSaved: "Settings saved",
   noActionYet: "Von dieser Seite wurde noch keine Aktion ausgeloest.",
   noScanYet: "Noch kein Scan-Ergebnis vorhanden.",
   configScan: "Konfig-Scan",
   exposureScan: "Expositions-Scan",
+  saveSettings: "Save settings",
   ok: "OK",
   failed: "Fehlgeschlagen",
 };
@@ -608,6 +664,11 @@ const esES: DashboardMessages = {
   installInterception: "Bloqueo de instalaciones",
   intelUpload: "Carga de intel",
   failClosed: "Bloquear en error",
+  autoUpgrade: "Auto Upgrade",
+  autoUpgradeTime: "Auto Upgrade Time",
+  pauseKillScope: "Pause Kill Scope",
+  pauseKillGraceMs: "Pause Kill Grace Ms",
+  pauseKillChildren: "Pause Kill Children",
   plugin: "Plugin",
   blocked: "Bloqueado",
   warned: "Advertido",
@@ -622,10 +683,13 @@ const esES: DashboardMessages = {
   running: "Ejecutando...",
   idle: "Inactivo",
   requestFailed: "Solicitud fallida:",
+  savingSettings: "Saving settings...",
+  settingsSaved: "Settings saved",
   noActionYet: "Todavia no se ha ejecutado ninguna accion desde esta pagina.",
   noScanYet: "Todavia no hay resultados de escaneo.",
   configScan: "Escaneo de config",
   exposureScan: "Escaneo de exposicion",
+  saveSettings: "Save settings",
   ok: "OK",
   failed: "Fallo",
 };
@@ -687,6 +751,11 @@ const ruRU: DashboardMessages = {
   installInterception: "Blokirovka ustanovki",
   intelUpload: "Otpravka intel",
   failClosed: "Blokirovat pri oshibke",
+  autoUpgrade: "Auto Upgrade",
+  autoUpgradeTime: "Auto Upgrade Time",
+  pauseKillScope: "Pause Kill Scope",
+  pauseKillGraceMs: "Pause Kill Grace Ms",
+  pauseKillChildren: "Pause Kill Children",
   plugin: "Plugin",
   blocked: "Zablokirovano",
   warned: "Predurezhdeno",
@@ -701,10 +770,13 @@ const ruRU: DashboardMessages = {
   running: "Vypolniaetsia...",
   idle: "Prostoi",
   requestFailed: "Sboi zaprosa:",
+  savingSettings: "Saving settings...",
+  settingsSaved: "Settings saved",
   noActionYet: "S etoi stranitsy poka ne zapuskalos ni odnogo deistviia.",
   noScanYet: "Rezultatov skanirovaniia poka net.",
   configScan: "Skan konfiguratsii",
   exposureScan: "Skan ekspozitsii",
+  saveSettings: "Save settings",
   ok: "OK",
   failed: "Oshibka",
 };

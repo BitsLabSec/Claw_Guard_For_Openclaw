@@ -31,7 +31,13 @@ import {
 } from "./pause/process-kill.js";
 import { createHttpIntelClient } from "./intel/http-client.js";
 import type { SecurityPolicyRequest, SecurityPolicyResponse } from "./intel/types.js";
-import { renderDashboardHtml, sendHtml, sendJson, type DashboardStatus } from "./dashboard/http.js";
+import {
+  readDashboardAsset,
+  renderDashboardHtml,
+  sendHtml,
+  sendJson,
+  type DashboardStatus,
+} from "./dashboard/http.js";
 import { getDashboardMessages } from "./i18n/dashboard.js";
 import { resolveSupportedLocale } from "./i18n/index.js";
 
@@ -66,6 +72,7 @@ type DashboardConfigUpdate = {
 const FALLBACK_STATE_DIR = path.join(os.homedir(), ".openclaw", "state", "claw-guard");
 const PAUSE_SNAPSHOT_FILENAME = "pause-snapshot.json";
 const AUTO_UPGRADE_STATE_FILENAME = "auto-upgrade.json";
+const DASHBOARD_ASSET_PATH = "/clawguard/assets";
 
 function commandArgs(ctx: unknown): string {
   if (typeof ctx === "object" && ctx && "args" in ctx && typeof ctx.args === "string") {
@@ -835,6 +842,34 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
         dashboard: dashboardState,
       };
     };
+
+    api.registerHttpRoute?.({
+      path: DASHBOARD_ASSET_PATH,
+      auth: "gateway",
+      match: "prefix",
+      handler: async (req, res) => {
+        if ((req.method ?? "GET").toUpperCase() !== "GET") {
+          res.statusCode = 405;
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.end("Method Not Allowed");
+          return true;
+        }
+        const pathname = new URL(req.url ?? DASHBOARD_ASSET_PATH, "http://localhost").pathname;
+        const assetName = pathname.slice(DASHBOARD_ASSET_PATH.length + 1);
+        const asset = readDashboardAsset(assetName);
+        if (!asset) {
+          res.statusCode = 404;
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.end("Not Found");
+          return true;
+        }
+        res.statusCode = 200;
+        res.setHeader("Content-Type", asset.contentType);
+        res.setHeader("Cache-Control", "no-store");
+        res.end(asset.body);
+        return true;
+      },
+    });
 
     api.registerHttpRoute?.({
       path: DASHBOARD_PAGE_PATH,
