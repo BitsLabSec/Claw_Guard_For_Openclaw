@@ -257,6 +257,15 @@ node "$tmp_dir/Claw_Guard/scripts/bootstrap-install-openclaw-plugin.mjs" --sourc
 openclaw plugins install <npm-package-name>
 ```
 
+如果是本地 release zip，结构必须至少包含：
+
+- `package.json`
+- `openclaw.plugin.json`
+- `dist/index.js`
+
+并且 `package.json` 中的 `openclaw.extensions` 必须指向 `./dist/index.js`，这样
+`openclaw plugins install <archive-path>` 才能通过 OpenClaw 的安装校验。
+
 说明：本仓库当前主要以源码开发调试为主，建议优先 `plugins.load.paths` 方式。
 
 ### 7.4 常见配置错误与修复

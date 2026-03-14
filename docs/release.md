@@ -36,7 +36,14 @@ This writes:
 
 - `release/claw-guard-v<version>.zip`
 
-The zip contains the built `dist/` artifact under a top-level `claw-guard/` folder.
+The zip contains a top-level `claw-guard/` plugin root with:
+
+- `package.json`
+- `openclaw.plugin.json`
+- the built runtime files copied from `dist/`
+
+The packaged `package.json` must keep `openclaw.extensions` pointed at `./dist/index.js`
+for npm/archive installs handled by OpenClaw.
 
 ## GitHub Release Automation
 
@@ -56,7 +63,7 @@ When the `v0.0.2` tag reaches GitHub, Actions will:
 
 1. install dependencies with `npm ci`
 2. run `npm run build`
-3. package `dist/` as `claw-guard-v0.0.2.zip`
+3. package the plugin root as `claw-guard-v0.0.2.zip`
 4. create or update the corresponding GitHub Release
 5. upload the zip as a release asset
 
