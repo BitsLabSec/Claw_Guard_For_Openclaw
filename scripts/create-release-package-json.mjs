@@ -7,19 +7,23 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, "..");
 
 export function createReleasePackageJson(pkg) {
-  return {
+  const releasePkg = {
     name: pkg.name,
     version: pkg.version,
-    description: pkg.description,
     type: pkg.type,
     main: "./dist/index.js",
-    types: "./dist/index.d.ts",
     engines: pkg.engines,
     openclaw: {
       ...(pkg.openclaw ?? {}),
       extensions: ["./dist/index.js"],
     },
   };
+
+  if (typeof pkg.description === "string" && pkg.description.trim()) {
+    releasePkg.description = pkg.description;
+  }
+
+  return releasePkg;
 }
 
 if (process.argv[1] === __filename) {

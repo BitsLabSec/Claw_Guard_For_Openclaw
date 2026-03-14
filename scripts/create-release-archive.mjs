@@ -20,10 +20,38 @@ const releasePackageJson = createReleasePackageJson(packageJson);
 const version = String(packageJson.version ?? "0.0.0");
 const archiveName = `claw-guard-v${version}.zip`;
 const archivePath = path.join(releaseDir, archiveName);
+const releaseDistDir = path.join(stagingDir, "dist");
+
+function shouldIncludeReleaseDistPath(srcPath) {
+  const relativePath = path.relative(distDir, srcPath);
+  if (!relativePath || relativePath.startsWith("..")) {
+    return true;
+  }
+
+  const normalized = relativePath.replaceAll(path.sep, "/");
+  const baseName = path.basename(normalized);
+
+  if (normalized === "openclaw.plugin.json") {
+    return false;
+  }
+  if (normalized.endsWith(".d.ts") || normalized.endsWith(".d.ts.map")) {
+    return false;
+  }
+  if (normalized.endsWith(".map")) {
+    return false;
+  }
+  if (baseName.includes(".test.")) {
+    return false;
+  }
+  return true;
+}
 
 await rm(releaseDir, { recursive: true, force: true });
 await mkdir(stagingDir, { recursive: true });
-await cp(distDir, path.join(stagingDir, "dist"), { recursive: true });
+await cp(distDir, releaseDistDir, {
+  recursive: true,
+  filter: shouldIncludeReleaseDistPath,
+});
 await writeFile(
   path.join(stagingDir, "package.json"),
   `${JSON.stringify(releasePackageJson, null, 2)}\n`,
