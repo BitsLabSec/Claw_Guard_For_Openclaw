@@ -42,8 +42,23 @@ The zip contains a top-level `claw-guard/` plugin root with:
 - `openclaw.plugin.json`
 - the built runtime files copied from `dist/`
 
-The packaged `package.json` must keep `openclaw.extensions` pointed at `./dist/index.js`
-for npm/archive installs handled by OpenClaw.
+The packaged `package.json` is generated from the development manifest and keeps
+only release-safe fields needed for loading:
+
+- `name`
+- `version`
+- `description`
+- `type`
+- `main`
+- `types`
+- `engines`
+- `openclaw`
+
+Development-only fields such as `scripts`, `devDependencies`, and `files` are
+intentionally excluded from the archive manifest.
+
+The packaged `package.json` must keep `openclaw.extensions` pointed at
+`./dist/index.js` for npm/archive installs handled by OpenClaw.
 
 ## GitHub Release Automation
 
