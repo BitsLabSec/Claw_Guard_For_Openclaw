@@ -18,6 +18,20 @@ Please install the OpenClaw plugin "@bitslabguard/claw-guard" for me.
 Use the standard OpenClaw plugin install flow, enable the plugin after installation if needed, and then verify the install result by checking the plugin info for "claw-guard".
 ```
 
+## Install From npm
+
+If you want to install Claw Guard directly from npm, use the published package with OpenClaw:
+
+```bash
+openclaw plugins install @bitslabguard/claw-guard
+```
+
+To install a specific version:
+
+```bash
+openclaw plugins install @bitslabguard/claw-guard@0.0.3
+```
+
 ## Install From GitHub Release
 
 For most users, the easiest path is to install the latest packaged release from GitHub.
@@ -38,20 +52,6 @@ openclaw plugins info claw-guard
 ```
 
 If your running Gateway has not picked up the new plugin yet, restart OpenClaw once after install.
-
-## Install From npm
-
-If you want to install Claw Guard directly from npm, use the published package with OpenClaw:
-
-```bash
-openclaw plugins install @bitslabguard/claw-guard
-```
-
-To install a specific version:
-
-```bash
-openclaw plugins install @bitslabguard/claw-guard@0.0.3
-```
 
 ## What It Does
 

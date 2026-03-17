@@ -31,6 +31,21 @@ Ustanovka konkretnoi versii:
 openclaw plugins install @bitslabguard/claw-guard@0.0.3
 ```
 
+## Install From GitHub Release
+
+Dlia bolshinstva polzovatelei samyi prostoi variant - ustanovit poslednii zip iz GitHub Releases.
+OpenClaw podderzhivaet priamuiu ustanovku `.zip` arkhiva plugina.
+
+```bash
+openclaw plugins install /path/to/claw-guard-v0.0.3.zip
+```
+
+Proverka:
+
+```bash
+openclaw plugins info claw-guard
+```
+
 ## What It Does
 
 - Proverka vyzovov instrumentov cherez OpenClaw hooks
@@ -79,21 +94,6 @@ Claw Guard vkliuchaet vstroennyi dashboard na Preact.
 
 - Node.js `>=20`
 - Rabotaiushchii OpenClaw v `PATH`
-
-### Ustanovka iz GitHub Release
-
-Dlia bolshinstva polzovatelei samyi prostoi variant - ustanovit poslednii zip iz GitHub Releases.
-OpenClaw podderzhivaet priamuiu ustanovku `.zip` arkhiva plugina.
-
-```bash
-openclaw plugins install /path/to/claw-guard-v0.0.3.zip
-```
-
-Proverka:
-
-```bash
-openclaw plugins info claw-guard
-```
 
 ### Lokalnaia ustanovka dlia razrabotki
 

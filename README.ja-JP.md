@@ -32,6 +32,27 @@ openclaw plugins install @bitslabguard/claw-guard
 openclaw plugins install @bitslabguard/claw-guard@0.0.3
 ```
 
+## Install From GitHub Release
+
+通常ユーザーには、GitHub Releases の最新 zip をそのまま使う方法が最も簡単です。
+OpenClaw は `.zip` プラグインアーカイブを直接インストールできます。
+
+1. このプロジェクトの GitHub Releases ページを開きます。
+2. `claw-guard-v0.0.3.zip` のような最新アセットをダウンロードします。
+3. 次を実行します。
+
+```bash
+openclaw plugins install /path/to/claw-guard-v0.0.3.zip
+```
+
+4. インストール結果を確認します。
+
+```bash
+openclaw plugins info claw-guard
+```
+
+実行中の Gateway がまだ新しいプラグインを読み込んでいない場合は、一度 OpenClaw を再起動してください。
+
 ## What It Does
 
 - OpenClaw hooks による危険なツール呼び出しの検査
@@ -82,27 +103,6 @@ dashboard では次の機能を利用できます。
 
 - Node.js `>=20`
 - `PATH` 上で利用可能な OpenClaw
-
-### GitHub Release からインストール
-
-通常ユーザーには、GitHub Releases の最新 zip をそのまま使う方法が最も簡単です。
-OpenClaw は `.zip` プラグインアーカイブを直接インストールできます。
-
-1. このプロジェクトの GitHub Releases ページを開きます。
-2. `claw-guard-v0.0.3.zip` のような最新アセットをダウンロードします。
-3. 次を実行します。
-
-```bash
-openclaw plugins install /path/to/claw-guard-v0.0.3.zip
-```
-
-4. インストール結果を確認します。
-
-```bash
-openclaw plugins info claw-guard
-```
-
-実行中の Gateway がまだ新しいプラグインを読み込んでいない場合は、一度 OpenClaw を再起動してください。
 
 ### ローカル開発インストール
 

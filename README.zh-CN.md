@@ -32,6 +32,27 @@ openclaw plugins install @bitslabguard/claw-guard
 openclaw plugins install @bitslabguard/claw-guard@0.0.3
 ```
 
+## Install From GitHub Release
+
+对普通用户来说，最简单的方式是直接安装 GitHub 最新 Release 里的打包 zip。
+OpenClaw 支持直接安装 `.zip` 插件包，不需要先构建源码。
+
+1. 打开本项目的 GitHub Releases 页面。
+2. 下载最新的发布包，例如 `claw-guard-v0.0.3.zip`。
+3. 在本机执行：
+
+```bash
+openclaw plugins install /path/to/claw-guard-v0.0.3.zip
+```
+
+4. 安装后可检查插件状态：
+
+```bash
+openclaw plugins info claw-guard
+```
+
+如果当前运行中的 Gateway 还没有加载到新插件，安装完成后重启一次 OpenClaw。
+
 ## 项目能力
 
 - 通过 OpenClaw hooks 拦截高风险工具调用
@@ -77,27 +98,6 @@ dashboard 保留以下能力：
 
 - Node.js `>=20`
 - `PATH` 中可用的 OpenClaw
-
-### 从 GitHub Release 安装
-
-对普通用户来说，最简单的方式是直接安装 GitHub 最新 Release 里的打包 zip。
-OpenClaw 支持直接安装 `.zip` 插件包，不需要先构建源码。
-
-1. 打开本项目的 GitHub Releases 页面。
-2. 下载最新的发布包，例如 `claw-guard-v0.0.3.zip`。
-3. 在本机执行：
-
-```bash
-openclaw plugins install /path/to/claw-guard-v0.0.3.zip
-```
-
-4. 安装后可检查插件状态：
-
-```bash
-openclaw plugins info claw-guard
-```
-
-如果当前运行中的 Gateway 还没有加载到新插件，安装完成后重启一次 OpenClaw。
 
 ### 本地开发安装
 

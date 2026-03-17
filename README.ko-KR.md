@@ -31,6 +31,23 @@ openclaw plugins install @bitslabguard/claw-guard
 openclaw plugins install @bitslabguard/claw-guard@0.0.3
 ```
 
+## Install From GitHub Release
+
+일반 사용자에게는 GitHub Releases의 최신 zip을 직접 설치하는 방법이 가장 간단합니다.
+OpenClaw는 `.zip` 플러그인 아카이브를 바로 설치할 수 있습니다.
+
+```bash
+openclaw plugins install /path/to/claw-guard-v0.0.3.zip
+```
+
+설치 확인:
+
+```bash
+openclaw plugins info claw-guard
+```
+
+필요하면 설치 후 OpenClaw를 한 번 재시작하세요.
+
 ## What It Does
 
 - OpenClaw hooks 기반 위험 도구 호출 검사
@@ -79,23 +96,6 @@ Claw Guard에는 Preact 기반 dashboard가 내장되어 있습니다.
 
 - Node.js `>=20`
 - `PATH` 에 있는 OpenClaw
-
-### GitHub Release에서 설치
-
-일반 사용자에게는 GitHub Releases의 최신 zip을 직접 설치하는 방법이 가장 간단합니다.
-OpenClaw는 `.zip` 플러그인 아카이브를 바로 설치할 수 있습니다.
-
-```bash
-openclaw plugins install /path/to/claw-guard-v0.0.3.zip
-```
-
-설치 확인:
-
-```bash
-openclaw plugins info claw-guard
-```
-
-필요하면 설치 후 OpenClaw를 한 번 재시작하세요。
 
 ### 로컬 개발 설치
 

@@ -31,6 +31,21 @@ Eine bestimmte Version installieren:
 openclaw plugins install @bitslabguard/claw-guard@0.0.3
 ```
 
+## Install From GitHub Release
+
+Fuer die meisten Nutzer ist der einfachste Weg die Installation des neuesten Release-Zips von GitHub.
+OpenClaw kann `.zip`-Pluginarchive direkt installieren.
+
+```bash
+openclaw plugins install /path/to/claw-guard-v0.0.3.zip
+```
+
+Pruefen:
+
+```bash
+openclaw plugins info claw-guard
+```
+
 ## What It Does
 
 - Pruefung riskanter Tool-Aufrufe ueber OpenClaw-Hooks
@@ -79,21 +94,6 @@ Claw Guard bringt ein eingebautes Dashboard auf Basis von Preact mit.
 
 - Node.js `>=20`
 - Eine funktionierende OpenClaw-Installation im `PATH`
-
-### Installation aus GitHub Release
-
-Fuer die meisten Nutzer ist der einfachste Weg die Installation des neuesten Release-Zips von GitHub.
-OpenClaw kann `.zip`-Pluginarchive direkt installieren.
-
-```bash
-openclaw plugins install /path/to/claw-guard-v0.0.3.zip
-```
-
-Pruefen:
-
-```bash
-openclaw plugins info claw-guard
-```
 
 ### Lokale Entwicklungsinstallation
 
