@@ -20,6 +20,18 @@ export type AuditQueryService = {
 
 // Reuse the same audit parsing rules for commands and dashboard summaries.
 export function createAuditQueryService(logPath: string): AuditQueryService {
+  const readHookDecision = (line: AuditJsonLine): { kind?: unknown } | null => {
+    const entryType = typeof line.type === "string" ? line.type : undefined;
+    if (entryType && entryType !== "hook_decision") {
+      return null;
+    }
+    const hookDecision = line.hookDecision;
+    if (!hookDecision || typeof hookDecision !== "object" || Array.isArray(hookDecision)) {
+      return null;
+    }
+    return hookDecision as { kind?: unknown };
+  };
+
   const readRecentLines = async (maxEntries: number): Promise<AuditJsonLine[]> => {
     const raw = await readFile(logPath, "utf8");
     const lines = raw
@@ -50,20 +62,20 @@ export function createAuditQueryService(logPath: string): AuditQueryService {
     };
 
     for (const line of lines) {
-      const hookDecision = line.hookDecision;
-      if (hookDecision && typeof hookDecision === "object" && !Array.isArray(hookDecision)) {
-        const record = hookDecision as { kind?: unknown };
-        const kind = typeof record.kind === "string" ? record.kind : "unknown";
-        summary.byKind[kind] = (summary.byKind[kind] ?? 0) + 1;
-        if (kind.includes("block")) {
-          summary.blocked += 1;
-        } else if (kind.includes("warn")) {
-          summary.warned += 1;
-        } else if (kind === "observed") {
-          summary.observed += 1;
-        } else if (kind.includes("remote_")) {
-          summary.uploaded += 1;
-        }
+      const record = readHookDecision(line);
+      if (!record) {
+        continue;
+      }
+      const kind = typeof record.kind === "string" ? record.kind : "unknown";
+      summary.byKind[kind] = (summary.byKind[kind] ?? 0) + 1;
+      if (kind.includes("block")) {
+        summary.blocked += 1;
+      } else if (kind.includes("warn")) {
+        summary.warned += 1;
+      } else if (kind === "observed") {
+        summary.observed += 1;
+      } else if (kind.includes("remote_")) {
+        summary.uploaded += 1;
       }
     }
 

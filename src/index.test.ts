@@ -323,6 +323,7 @@ describe("clawGuardPlugin uninstall command", () => {
 
     expect(auditWrite).toHaveBeenCalledWith(
       expect.objectContaining({
+        type: "hook_decision",
         hookDecision: expect.objectContaining({
           kind: "observed",
           detail: "plugin_loaded",
@@ -331,6 +332,7 @@ describe("clawGuardPlugin uninstall command", () => {
     );
     expect(auditWrite).toHaveBeenCalledWith(
       expect.objectContaining({
+        type: "local_verdict",
         event: { kind: "command", command: "plugin_loaded" },
       }),
     );
@@ -376,6 +378,7 @@ describe("clawGuardPlugin uninstall command", () => {
       [
         JSON.stringify({
           ts: "2026-03-14T00:00:00.000Z",
+          type: "hook_decision",
           hookDecision: { kind: "block_tool", hook: "before_tool_call" },
         }),
       ].join("\n"),
@@ -596,10 +599,12 @@ describe("clawGuardPlugin uninstall command", () => {
       [
         JSON.stringify({
           ts: "2026-03-13T00:00:00.000Z",
+          type: "hook_decision",
           hookDecision: { kind: "remote_block", detail: "exec: rm -rf /", reasons: ["blocked:destructive_delete"] },
         }),
         JSON.stringify({
           ts: "2026-03-13T00:00:01.000Z",
+          type: "hook_decision",
           hookDecision: { kind: "remote_warn", detail: "command: openclaw plugins install", reasons: ["flagged:plugin_install"] },
         }),
       ].join("\n"),
@@ -621,6 +626,7 @@ describe("clawGuardPlugin uninstall command", () => {
       [
         JSON.stringify({
           ts: "2026-03-13T00:00:00.000Z",
+          type: "hook_decision",
           hookDecision: { kind: "remote_block", detail: "exec: rm -rf /", reasons: ["blocked:destructive_delete"] },
         }),
       ].join("\n"),

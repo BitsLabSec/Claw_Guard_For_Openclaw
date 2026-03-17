@@ -61,24 +61,26 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
     const intelClient = createHttpIntelClient({ config: cfg, logger: api.logger });
     let upgradeLaunchInProgress = false;
 
-    const writeAudit = async (event: GuardEvent) => {
+    const writeLocalVerdictEntry = async (event: GuardEvent) => {
       const verdict = evaluateEvent(cfg, event);
-      await audit.write({ ts: new Date().toISOString(), event, verdict });
+      await audit.write({ type: "local_verdict", ts: new Date().toISOString(), event, verdict });
     };
 
-    const writeSecurityAudit = async (
+    const writeRemoteEvaluationEntry = async (
       request: SecurityPolicyRequest,
       response: SecurityPolicyResponse | null,
     ) => {
       await audit.write({
+        type: "remote_evaluation",
         ts: new Date().toISOString(),
         securityRequest: request,
         securityResponse: response,
       });
     };
 
-    const writeHookDecisionAudit = async (decision: HookDecisionRecord) => {
+    const writeHookDecisionEntry = async (decision: HookDecisionRecord) => {
       await audit.write({
+        type: "hook_decision",
         ts: new Date().toISOString(),
         hookDecision: decision,
       });
@@ -113,7 +115,7 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       fileAccess,
       resolvePauseSnapshotPath: statePaths.resolvePauseSnapshotPath,
       readConfigPauseActive: configStore.readConfigPauseActive,
-      writeAudit,
+      writeAudit: writeLocalVerdictEntry,
       onDashboardAction(kind, result) {
         reportDashboardAction(kind, result);
       },
@@ -198,8 +200,8 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       pluginId: api.id,
       evaluateRemote: (payload) => intelClient.evaluate(payload),
       checkSkillHash: (payload) => intelClient.checkSkillHash(payload),
-      recordEvent: (payload, response) => writeSecurityAudit(payload, response),
-      recordDecision: (decision) => writeHookDecisionAudit(decision),
+      recordEvent: (payload, response) => writeRemoteEvaluationEntry(payload, response),
+      recordDecision: (decision) => writeHookDecisionEntry(decision),
       onSignal(signal) {
         const event = hookSignals.record(signal);
         api.logger.info(`claw-guard hook ${event.hook} ${event.status} ${event.detail}`);
@@ -207,7 +209,7 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       getNotificationLocale: () => localeState.getPreferredLocale(),
     });
 
-    void writeHookDecisionAudit({
+    void writeHookDecisionEntry({
       kind: "observed",
       detail: "plugin_loaded",
       reasons: [],
@@ -217,7 +219,7 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
 
     api.logger.info("claw-guard loaded");
 
-    void writeAudit({ kind: "command", command: "plugin_loaded" }).catch((err) => {
+    void writeLocalVerdictEntry({ kind: "command", command: "plugin_loaded" }).catch((err) => {
       api.logger.warn(`claw-guard audit write failed: ${String(err)}`);
     });
   },
