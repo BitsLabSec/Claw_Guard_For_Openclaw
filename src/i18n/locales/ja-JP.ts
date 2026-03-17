@@ -33,6 +33,29 @@ export const jaJPCatalog: GuardNoticeCatalog = {
     byKind: "判定タイプ",
     noKinds: "判定記録はありません。",
   }),
+  formatUninstallCommand(message) {
+    return message.mode === "confirm"
+      ? [
+          "危険な操作です。OpenClaw をアンインストールし、CLI の削除も試みます。",
+          "続行するには 60 秒以内に次を実行してください:",
+          `/uninstall confirm ${message.token ?? ""}`,
+        ].join("\n")
+      : message.mode === "invalid_args"
+        ? "確認引数が無効です。先に /uninstall を実行して確認コードを取得してください。"
+        : message.mode === "expired"
+          ? "確認コードの有効期限が切れました。/uninstall を再実行してください。"
+          : message.mode === "invalid_token"
+            ? "確認コードが違います。直近の /uninstall が返したコードを使ってください。"
+            : message.mode === "launch_started"
+              ? [
+                  "アンインストール処理をバックグラウンドで開始しました。OpenClaw は数秒以内に切断される可能性があります。",
+                  "既定の動作: service/state/workspace/app を削除し、その後 CLI の削除を試行します。",
+                  `log: ${message.logPath ?? "unavailable"}`,
+                ].join("\n")
+              : message.mode === "unsupported_platform"
+                ? "/uninstall は Windows、macOS、Linux でのみサポートされます。"
+                : `アンインストールの開始に失敗しました: ${message.error ?? "不明なエラー"}`;
+  },
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Claw Guard セキュリティスキャン結果",
     scannedAt: "スキャン時刻",

@@ -40,6 +40,21 @@ export type GuardNoticeCatalog = {
     uploaded?: number;
     byKind?: Record<string, number>;
   }) => string;
+  formatUninstallCommand: (message: {
+    allowed?: boolean;
+    mode:
+      | "allowed"
+      | "confirm"
+      | "invalid_args"
+      | "expired"
+      | "invalid_token"
+      | "launch_started"
+      | "unsupported_platform"
+      | "launch_failed";
+    token?: string;
+    logPath?: string;
+    error?: string;
+  }) => string;
   formatSecurityScanCommand: (message: {
     ok?: boolean;
     scannedAt?: string;

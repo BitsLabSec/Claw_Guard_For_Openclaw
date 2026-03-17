@@ -2,19 +2,28 @@ import { spawn } from "node:child_process";
 import { open } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { SupportedLocale } from "../i18n/types.js";
 import type { OpenClawPluginLogger } from "../openclaw.js";
 
 export type OpenClawUninstallLaunchResult = {
   ok: boolean;
-  message: string;
+  mode: "launch_started" | "unsupported_platform" | "launch_failed";
   launcher?: "detached";
   logPath?: string;
+  error?: string;
 };
 
 type PendingUninstallConfirmation = {
   token: string;
   expiresAt: number;
 };
+
+export type UninstallAuthorizationResult =
+  | { allowed: true; mode: "allowed" }
+  | { allowed: false; mode: "confirm"; token: string }
+  | { allowed: false; mode: "invalid_args" }
+  | { allowed: false; mode: "expired" }
+  | { allowed: false; mode: "invalid_token" };
 
 const UNINSTALL_CONFIRM_TTL_MS = 60_000;
 let pendingUninstallConfirmation: PendingUninstallConfirmation | null = null;
@@ -23,18 +32,10 @@ function createUninstallConfirmToken(): string {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 }
 
-function formatUninstallConfirmMessage(token: string): string {
-  return [
-    "危险操作：这会卸载 OpenClaw，并默认尝试删除 CLI。",
-    "如需继续，请在 60 秒内执行：",
-    `/uninstall confirm ${token}`,
-  ].join("\n");
-}
-
 export function authorizeUninstallRequest(
   rawArgs: string,
   now: number = Date.now(),
-): { allowed: boolean; message: string } {
+): UninstallAuthorizationResult {
   const args = rawArgs.trim();
 
   if (!args) {
@@ -46,7 +47,8 @@ export function authorizeUninstallRequest(
 
     return {
       allowed: false,
-      message: formatUninstallConfirmMessage(token),
+      mode: "confirm",
+      token,
     };
   }
 
@@ -54,7 +56,7 @@ export function authorizeUninstallRequest(
   if (!match) {
     return {
       allowed: false,
-      message: "确认参数无效。请先执行 /uninstall 获取确认码。",
+      mode: "invalid_args",
     };
   }
 
@@ -62,19 +64,19 @@ export function authorizeUninstallRequest(
     pendingUninstallConfirmation = null;
     return {
       allowed: false,
-      message: "确认码已过期。请重新执行 /uninstall 获取新的确认码。",
+      mode: "expired",
     };
   }
 
   if (match[1] !== pendingUninstallConfirmation.token) {
     return {
       allowed: false,
-      message: "确认码错误。请使用最近一次 /uninstall 返回的确认码。",
+      mode: "invalid_token",
     };
   }
 
   pendingUninstallConfirmation = null;
-  return { allowed: true, message: "" };
+  return { allowed: true, mode: "allowed" };
 }
 
 export function resetUninstallConfirmationState(): void {
@@ -229,14 +231,6 @@ if (!removed) {
 `.trim();
 }
 
-function formatLaunchMessage(logPath: string): string {
-  return [
-    "卸载任务已在后台启动，OpenClaw 会在几秒内断开连接。",
-    "默认行为: 官方卸载 service/state/workspace/app，然后尝试删除 CLI。",
-    `log: ${logPath}`,
-  ].join("\n");
-}
-
 async function startDetachedRunner(script: string, logPath: string, env: NodeJS.ProcessEnv): Promise<void> {
   const logHandle = await open(logPath, "a");
 
@@ -262,11 +256,12 @@ async function startDetachedRunner(script: string, logPath: string, env: NodeJS.
 
 export async function launchOpenClawUninstall(
   logger: OpenClawPluginLogger,
+  _locale: SupportedLocale,
 ): Promise<OpenClawUninstallLaunchResult> {
   if (process.platform !== "win32" && process.platform !== "darwin" && process.platform !== "linux") {
     return {
       ok: false,
-      message: "/uninstall 仅支持 Windows、macOS 和 Linux。",
+      mode: "unsupported_platform",
     };
   }
 
@@ -285,13 +280,13 @@ export async function launchOpenClawUninstall(
 
     return {
       ok: true,
+      mode: "launch_started",
       launcher: "detached",
       logPath,
-      message: formatLaunchMessage(logPath),
     };
   } catch (error) {
-    const message = `启动卸载失败: ${String(error)}`;
+    const message = String(error);
     logger.error(`claw-guard uninstall launch failed: ${message}`);
-    return { ok: false, message };
+    return { ok: false, mode: "launch_failed", error: message };
   }
 }

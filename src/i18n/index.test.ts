@@ -4,6 +4,7 @@ import {
   formatGuardNotice,
   formatLanguageCommand,
   formatSecurityScanCommand,
+  formatUninstallCommand,
   formatUpgradeCommand,
   resolveNoticeLocale,
   resolveSupportedLocale,
@@ -76,6 +77,17 @@ describe("i18n notices", () => {
 
     expect(message).toContain("Dangerous action");
     expect(message).toContain("/sec_openclaw_upgrade confirm ABC123");
+  });
+
+  it("formats localized uninstall command text", () => {
+    const message = formatUninstallCommand("zh-CN", {
+      allowed: false,
+      mode: "confirm",
+      token: "ABC123",
+    });
+
+    expect(message).toContain("危险操作");
+    expect(message).toContain("/uninstall confirm ABC123");
   });
 
   it("formats localized security scan text", () => {

@@ -13,7 +13,8 @@ import type {
 const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite, checkForOpenClawUpdate, readFileMock } = vi.hoisted(() => ({
   launchOpenClawUninstall: vi.fn(async () => ({
     ok: true,
-    message: "卸载脚本已启动",
+    mode: "launch_started" as const,
+    logPath: "/tmp/openclaw-uninstall.log",
   })),
   launchOpenClawUpgrade: vi.fn(async () => ({
     ok: true,
@@ -55,6 +56,11 @@ vi.mock("node:fs/promises", async () => {
 
 vi.mock("./commands/uninstall.js", async () => {
   const actual = await vi.importActual<typeof import("./commands/uninstall.js")>("./commands/uninstall.js");
+  launchOpenClawUninstall.mockImplementation(async (_logger, locale = "zh-CN") => ({
+    ok: true,
+    mode: "launch_started",
+    logPath: locale === "en-US" ? "/tmp/openclaw-uninstall-en.log" : "/tmp/openclaw-uninstall-zh.log",
+  }));
   return {
     ...actual,
     launchOpenClawUninstall,
@@ -282,8 +288,30 @@ describe("clawGuardPlugin uninstall command", () => {
     const token = String(firstText.match(/\/uninstall confirm (\S+)/)?.[1]);
     const second = await uninstallCommand?.handler({ args: `confirm ${token}` });
 
-    expect(launchOpenClawUninstall).toHaveBeenCalledWith(harness.api.logger);
-    expect(second).toEqual({ text: "Claw Guard\n\n卸载脚本已启动" });
+    expect(launchOpenClawUninstall).toHaveBeenCalledWith(harness.api.logger, "en-US");
+    expect(readTextResult(second)).toContain("Uninstall started in the background");
+  });
+
+  it("localizes uninstall command prompts using the saved locale", async () => {
+    const harness = await createHarness({
+      pluginConfig: {
+        notifications: { defaultLocale: "zh-CN" },
+      },
+    });
+    clawGuardPlugin.register(harness.api);
+
+    const uninstallCommand = harness.commandMap.get("uninstall");
+    const first = await uninstallCommand?.handler({});
+    const firstText = readTextResult(first);
+
+    expect(firstText).toContain("危险操作");
+    expect(firstText).toContain("/uninstall confirm ");
+
+    const token = String(firstText.match(/\/uninstall confirm (\S+)/)?.[1]);
+    const second = await uninstallCommand?.handler({ args: `confirm ${token}` });
+
+    expect(launchOpenClawUninstall).toHaveBeenCalledWith(harness.api.logger, "zh-CN");
+    expect(readTextResult(second)).toContain("卸载任务已在后台启动");
   });
 
   it("writes structured audit entries on plugin load", async () => {

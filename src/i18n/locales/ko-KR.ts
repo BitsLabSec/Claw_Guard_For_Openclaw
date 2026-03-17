@@ -33,6 +33,29 @@ export const koKRCatalog: GuardNoticeCatalog = {
     byKind: "판단 유형",
     noKinds: "판단 기록이 없습니다.",
   }),
+  formatUninstallCommand(message) {
+    return message.mode === "confirm"
+      ? [
+          "위험한 작업입니다. OpenClaw를 제거하고 CLI 삭제도 시도합니다.",
+          "계속하려면 60초 안에 다음을 실행하세요:",
+          `/uninstall confirm ${message.token ?? ""}`,
+        ].join("\n")
+      : message.mode === "invalid_args"
+        ? "확인 인수가 잘못되었습니다. 먼저 /uninstall 을 실행해 확인 코드를 받으세요."
+        : message.mode === "expired"
+          ? "확인 코드가 만료되었습니다. /uninstall 을 다시 실행하세요."
+          : message.mode === "invalid_token"
+            ? "확인 코드가 올바르지 않습니다. 가장 최근 /uninstall 이 반환한 코드를 사용하세요."
+            : message.mode === "launch_started"
+              ? [
+                  "백그라운드에서 제거 작업을 시작했습니다. OpenClaw 연결이 몇 초 안에 끊길 수 있습니다.",
+                  "기본 동작: service/state/workspace/app 제거 후 CLI 삭제를 시도합니다.",
+                  `log: ${message.logPath ?? "unavailable"}`,
+                ].join("\n")
+              : message.mode === "unsupported_platform"
+                ? "/uninstall 은 Windows, macOS, Linux 에서만 지원됩니다."
+                : `제거 시작 실패: ${message.error ?? "알 수 없는 오류"}`;
+  },
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Claw Guard 보안 스캔 결과",
     scannedAt: "스캔 시각",

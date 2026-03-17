@@ -33,6 +33,29 @@ export const esESCatalog: GuardNoticeCatalog = {
     byKind: "Tipos de decision",
     noKinds: "No se encontraron registros de decision.",
   }),
+  formatUninstallCommand(message) {
+    return message.mode === "confirm"
+      ? [
+          "Accion peligrosa: esto desinstala OpenClaw y tambien intenta eliminar el CLI.",
+          "Para continuar, ejecute dentro de 60 segundos:",
+          `/uninstall confirm ${message.token ?? ""}`,
+        ].join("\n")
+      : message.mode === "invalid_args"
+        ? "Argumentos de confirmacion invalidos. Ejecute primero /uninstall para obtener un codigo."
+        : message.mode === "expired"
+          ? "El codigo de confirmacion ha expirado. Ejecute /uninstall de nuevo."
+          : message.mode === "invalid_token"
+            ? "Codigo de confirmacion invalido. Use el codigo devuelto por el ultimo /uninstall."
+            : message.mode === "launch_started"
+              ? [
+                  "La desinstalacion se inicio en segundo plano. OpenClaw puede desconectarse en unos segundos.",
+                  "Comportamiento predeterminado: desinstalar service/state/workspace/app y luego intentar quitar el CLI.",
+                  `log: ${message.logPath ?? "unavailable"}`,
+                ].join("\n")
+              : message.mode === "unsupported_platform"
+                ? "/uninstall solo es compatible con Windows, macOS y Linux."
+                : `No se pudo iniciar la desinstalacion: ${message.error ?? "error desconocido"}`;
+  },
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Resultado del escaneo de seguridad de Claw Guard",
     scannedAt: "Escaneado en",

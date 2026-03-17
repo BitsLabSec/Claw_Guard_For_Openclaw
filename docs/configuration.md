@@ -125,6 +125,7 @@ Core operator commands:
 Upgrade command replies are localized using the same saved notice locale as `/sec_language`.
 `/sec_scan` also uses the saved notice locale and returns a human-readable summary instead of raw JSON.
 `/sec_block_stats` uses the saved notice locale and returns a human-readable summary instead of raw JSON.
+`/uninstall` confirmation and launch replies use the saved notice locale as well.
 All chat command replies returned by the plugin are normalized to start with a `Claw Guard` title line.
 
 Auth expectations:

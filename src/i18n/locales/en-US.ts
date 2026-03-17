@@ -33,6 +33,35 @@ export const enUSCatalog: GuardNoticeCatalog = {
     byKind: "Decision types",
     noKinds: "No decision records found.",
   }),
+  formatUninstallCommand(message) {
+    if (message.mode === "confirm") {
+      return [
+        "Dangerous action: this uninstalls OpenClaw and also attempts to remove the CLI.",
+        "To continue, run within 60 seconds:",
+        `/uninstall confirm ${message.token ?? ""}`,
+      ].join("\n");
+    }
+    if (message.mode === "invalid_args") {
+      return "Invalid confirmation arguments. Run /uninstall first to get a confirmation token.";
+    }
+    if (message.mode === "expired") {
+      return "Confirmation token expired. Run /uninstall again to get a new token.";
+    }
+    if (message.mode === "invalid_token") {
+      return "Invalid confirmation token. Use the token returned by the most recent /uninstall.";
+    }
+    if (message.mode === "launch_started") {
+      return [
+        "Uninstall started in the background. OpenClaw may disconnect within a few seconds.",
+        "Default behavior: uninstall service/state/workspace/app, then try to remove the CLI.",
+        `log: ${message.logPath ?? "unavailable"}`,
+      ].join("\n");
+    }
+    if (message.mode === "unsupported_platform") {
+      return "/uninstall is only supported on Windows, macOS, and Linux.";
+    }
+    return `Failed to start uninstall: ${message.error ?? "unknown error"}`;
+  },
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Claw Guard Security Scan",
     scannedAt: "Scanned at",

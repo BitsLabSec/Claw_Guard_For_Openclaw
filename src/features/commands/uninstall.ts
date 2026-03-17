@@ -1,4 +1,5 @@
 import { authorizeUninstallRequest, launchOpenClawUninstall } from "../../commands/uninstall.js";
+import { formatUninstallCommand, resolveSupportedLocale } from "../../i18n/index.js";
 import type { OpenClawPluginCommandDefinition } from "../../openclaw.js";
 import { commandArgs } from "./shared.js";
 import type { CreateCommandDefinitionsDeps } from "./types.js";
@@ -11,12 +12,17 @@ export function createUninstallCommand(deps: CreateCommandDefinitionsDeps): Open
     requireAuth: false,
     acceptsArgs: true,
     handler: async (ctx) => {
+      const preferredLocale = await deps.operations.getNotificationLocale();
+      const responseLocale = resolveSupportedLocale({
+        preferredLocale,
+        envLocale: process.env.LANG,
+      });
       const auth = authorizeUninstallRequest(commandArgs(ctx));
       if (!auth.allowed) {
-        return { text: auth.message };
+        return { text: formatUninstallCommand(responseLocale, auth) };
       }
-      const result = await launchOpenClawUninstall(deps.api.logger);
-      return { text: result.message };
+      const result = await launchOpenClawUninstall(deps.api.logger, responseLocale);
+      return { text: formatUninstallCommand(responseLocale, result) };
     },
   };
 }

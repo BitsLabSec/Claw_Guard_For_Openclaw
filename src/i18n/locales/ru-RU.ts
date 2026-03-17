@@ -33,6 +33,29 @@ export const ruRUCatalog: GuardNoticeCatalog = {
     byKind: "Tipy resheniy",
     noKinds: "Zapisi resheniy ne naydeny.",
   }),
+  formatUninstallCommand(message) {
+    return message.mode === "confirm"
+      ? [
+          "Opasnoye deystvie: eto udalit OpenClaw i takzhe popytaetsya udalit CLI.",
+          "Chtoby prodolzhit, vypolnite v techenie 60 sekund:",
+          `/uninstall confirm ${message.token ?? ""}`,
+        ].join("\n")
+      : message.mode === "invalid_args"
+        ? "Nevernye argumenty podtverzhdeniya. Snachala vypolnite /uninstall, chtoby poluchit kod."
+        : message.mode === "expired"
+          ? "Kod podtverzhdeniya istekl. Snova zapustite /uninstall."
+          : message.mode === "invalid_token"
+            ? "Nevernyy kod podtverzhdeniya. Ispolzuyte kod iz poslednego /uninstall."
+            : message.mode === "launch_started"
+              ? [
+                  "Udalenie zapushcheno v fone. OpenClaw mozhet otklyuchitsya cherez neskolko sekund.",
+                  "Povedenie po umolchaniyu: udalit service/state/workspace/app, zatem poprobovat udalit CLI.",
+                  `log: ${message.logPath ?? "unavailable"}`,
+                ].join("\n")
+              : message.mode === "unsupported_platform"
+                ? "/uninstall podderzhivaetsya tolko na Windows, macOS i Linux."
+                : `Ne udalos zapustit udalenie: ${message.error ?? "neizvestnaya oshibka"}`;
+  },
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Rezultat skanirovaniya bezopasnosti Claw Guard",
     scannedAt: "Vremya skanirovaniya",

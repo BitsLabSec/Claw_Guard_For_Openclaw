@@ -33,6 +33,29 @@ export const deDECatalog: GuardNoticeCatalog = {
     byKind: "Entscheidungstypen",
     noKinds: "Keine Entscheidungsprotokolle gefunden.",
   }),
+  formatUninstallCommand(message) {
+    return message.mode === "confirm"
+      ? [
+          "Gefaehrliche Aktion: Dies deinstalliert OpenClaw und versucht auch, die CLI zu entfernen.",
+          "Zum Fortfahren innerhalb von 60 Sekunden ausfuehren:",
+          `/uninstall confirm ${message.token ?? ""}`,
+        ].join("\n")
+      : message.mode === "invalid_args"
+        ? "Ungueltige Bestaetigungsparameter. Fuehren Sie zuerst /uninstall aus, um einen Code zu erhalten."
+        : message.mode === "expired"
+          ? "Der Bestaetigungscode ist abgelaufen. Fuehren Sie /uninstall erneut aus."
+          : message.mode === "invalid_token"
+            ? "Falscher Bestaetigungscode. Verwenden Sie den zuletzt von /uninstall zurueckgegebenen Code."
+            : message.mode === "launch_started"
+              ? [
+                  "Deinstallation im Hintergrund gestartet. OpenClaw kann in wenigen Sekunden getrennt werden.",
+                  "Standardverhalten: service/state/workspace/app deinstallieren und dann versuchen, die CLI zu entfernen.",
+                  `log: ${message.logPath ?? "unavailable"}`,
+                ].join("\n")
+              : message.mode === "unsupported_platform"
+                ? "/uninstall wird nur unter Windows, macOS und Linux unterstuetzt."
+                : `Start der Deinstallation fehlgeschlagen: ${message.error ?? "unbekannter Fehler"}`;
+  },
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Claw Guard Sicherheitspruefung",
     scannedAt: "Geprueft am",

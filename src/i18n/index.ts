@@ -1,4 +1,5 @@
 import type { BlockStatsCommandResult } from "./block-stats.js";
+import type { OpenClawUninstallLaunchResult, UninstallAuthorizationResult } from "../commands/uninstall.js";
 import { deDECatalog } from "./locales/de-DE.js";
 import { enUSCatalog } from "./locales/en-US.js";
 import { esESCatalog } from "./locales/es-ES.js";
@@ -138,6 +139,13 @@ export function formatBlockStatsCommand(
   message: BlockStatsCommandResult,
 ): string {
   return catalogs[locale].formatBlockStatsCommand(message);
+}
+
+export function formatUninstallCommand(
+  locale: SupportedLocale,
+  message: UninstallAuthorizationResult | OpenClawUninstallLaunchResult,
+): string {
+  return catalogs[locale].formatUninstallCommand(message);
 }
 
 export function formatSecurityScanCommand(

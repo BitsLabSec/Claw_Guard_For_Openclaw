@@ -33,6 +33,35 @@ export const zhCNCatalog: GuardNoticeCatalog = {
     byKind: "决策类型分布",
     noKinds: "未找到决策记录。",
   }),
+  formatUninstallCommand(message) {
+    if (message.mode === "confirm") {
+      return [
+        "危险操作：这会卸载 OpenClaw，并默认尝试删除 CLI。",
+        "如需继续，请在 60 秒内执行：",
+        `/uninstall confirm ${message.token ?? ""}`,
+      ].join("\n");
+    }
+    if (message.mode === "invalid_args") {
+      return "确认参数无效。请先执行 /uninstall 获取确认码。";
+    }
+    if (message.mode === "expired") {
+      return "确认码已过期。请重新执行 /uninstall 获取新的确认码。";
+    }
+    if (message.mode === "invalid_token") {
+      return "确认码错误。请使用最近一次 /uninstall 返回的确认码。";
+    }
+    if (message.mode === "launch_started") {
+      return [
+        "卸载任务已在后台启动，OpenClaw 会在几秒内断开连接。",
+        "默认行为：官方卸载 service/state/workspace/app，然后尝试删除 CLI。",
+        `log: ${message.logPath ?? "unavailable"}`,
+      ].join("\n");
+    }
+    if (message.mode === "unsupported_platform") {
+      return "/uninstall 仅支持 Windows、macOS 和 Linux。";
+    }
+    return `启动卸载失败：${message.error ?? "未知错误"}`;
+  },
   formatSecurityScanCommand: createZhSecurityScanFormatter({
     title: "Claw Guard 安全扫描结果",
     scannedAt: "扫描时间",
