@@ -9,6 +9,15 @@ English | [简体中文](./README.zh-CN.md) | [日本語](./README.ja-JP.md) | [
 Claw Guard is an OpenClaw security plugin that adds a local guard layer in front of risky agent activity.
 It can warn, block, audit, pause the gateway, expose a dashboard, and optionally talk to a remote policy service.
 
+## Install
+
+If you want OpenClaw to install the plugin for you, send the agent this prompt:
+
+```text
+Please install the OpenClaw plugin "@bitslabguard/claw-guard" for me.
+Use the standard OpenClaw plugin install flow, enable the plugin after installation if needed, and then verify the install result by checking the plugin info for "claw-guard".
+```
+
 ## Install From npm
 
 If you want to install Claw Guard directly from npm, use the published package with OpenClaw:
