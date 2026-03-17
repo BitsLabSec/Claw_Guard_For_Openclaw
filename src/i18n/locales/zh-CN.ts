@@ -1,4 +1,5 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+import { createBlockStatsFormatter } from "../block-stats.js";
 import { createZhSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
@@ -22,6 +23,16 @@ function format(message: GuardNoticeMessage): string {
 export const zhCNCatalog: GuardNoticeCatalog = {
   locale: "zh-CN",
   formatGuardNotice: format,
+  formatBlockStatsCommand: createBlockStatsFormatter({
+    title: "Claw Guard 拦截统计",
+    total: "决策总数",
+    blocked: "已拦截",
+    warned: "已告警",
+    observed: "仅观察",
+    uploaded: "远程上报",
+    byKind: "决策类型分布",
+    noKinds: "未找到决策记录。",
+  }),
   formatSecurityScanCommand: createZhSecurityScanFormatter({
     title: "Claw Guard 安全扫描结果",
     scannedAt: "扫描时间",

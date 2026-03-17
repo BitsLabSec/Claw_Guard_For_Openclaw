@@ -1,4 +1,6 @@
+import { formatBlockStatsCommand, resolveSupportedLocale } from "../../i18n/index.js";
 import type { OpenClawPluginCommandDefinition } from "../../openclaw.js";
+import type { BlockStatsCommandResult } from "../../i18n/block-stats.js";
 import { commandArgs, parsePositiveInt } from "./shared.js";
 import type { CreateCommandDefinitionsDeps } from "./types.js";
 
@@ -10,8 +12,15 @@ export function createBlockStatsCommand(deps: CreateCommandDefinitionsDeps): Ope
     requireAuth: false,
     acceptsArgs: true,
     handler: async (ctx) => {
-      const result = await deps.operations.readBlockStats(parsePositiveInt(commandArgs(ctx), 100));
-      return { text: JSON.stringify(result, null, 2) };
+      const preferredLocale = await deps.operations.getNotificationLocale();
+      const responseLocale = resolveSupportedLocale({
+        preferredLocale,
+        envLocale: process.env.LANG,
+      });
+      const result = await deps.operations.readBlockStats(
+        parsePositiveInt(commandArgs(ctx), 100),
+      ) as BlockStatsCommandResult;
+      return { text: formatBlockStatsCommand(responseLocale, result) };
     },
   };
 }

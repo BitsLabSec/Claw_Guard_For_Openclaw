@@ -1,4 +1,5 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+import { createBlockStatsFormatter } from "../block-stats.js";
 import { createDefaultSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
@@ -22,6 +23,16 @@ function format(message: GuardNoticeMessage): string {
 export const ruRUCatalog: GuardNoticeCatalog = {
   locale: "ru-RU",
   formatGuardNotice: format,
+  formatBlockStatsCommand: createBlockStatsFormatter({
+    title: "Statistika blokirovok Claw Guard",
+    total: "Vsego resheniy",
+    blocked: "Zablokirovano",
+    warned: "Preduprezhdeno",
+    observed: "Tolko nablyudenie",
+    uploaded: "Udalennye otpravki",
+    byKind: "Tipy resheniy",
+    noKinds: "Zapisi resheniy ne naydeny.",
+  }),
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Rezultat skanirovaniya bezopasnosti Claw Guard",
     scannedAt: "Vremya skanirovaniya",

@@ -1,4 +1,5 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+import { createBlockStatsFormatter } from "../block-stats.js";
 import { createDefaultSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
@@ -22,6 +23,16 @@ function format(message: GuardNoticeMessage): string {
 export const jaJPCatalog: GuardNoticeCatalog = {
   locale: "ja-JP",
   formatGuardNotice: format,
+  formatBlockStatsCommand: createBlockStatsFormatter({
+    title: "Claw Guard ブロック統計",
+    total: "総判定数",
+    blocked: "ブロック",
+    warned: "警告",
+    observed: "観測のみ",
+    uploaded: "リモート送信",
+    byKind: "判定タイプ",
+    noKinds: "判定記録はありません。",
+  }),
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Claw Guard セキュリティスキャン結果",
     scannedAt: "スキャン時刻",

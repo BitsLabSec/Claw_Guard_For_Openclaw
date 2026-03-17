@@ -32,6 +32,14 @@ export type GuardNoticeMessage = {
 export type GuardNoticeCatalog = {
   locale: SupportedLocale;
   formatGuardNotice: (message: GuardNoticeMessage) => string;
+  formatBlockStatsCommand: (message: {
+    total?: number;
+    blocked?: number;
+    warned?: number;
+    observed?: number;
+    uploaded?: number;
+    byKind?: Record<string, number>;
+  }) => string;
   formatSecurityScanCommand: (message: {
     ok?: boolean;
     scannedAt?: string;

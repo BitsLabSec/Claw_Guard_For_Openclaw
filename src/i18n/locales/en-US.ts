@@ -1,4 +1,5 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+import { createBlockStatsFormatter } from "../block-stats.js";
 import { createDefaultSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
@@ -22,6 +23,16 @@ function format(message: GuardNoticeMessage): string {
 export const enUSCatalog: GuardNoticeCatalog = {
   locale: "en-US",
   formatGuardNotice: format,
+  formatBlockStatsCommand: createBlockStatsFormatter({
+    title: "Claw Guard Block Statistics",
+    total: "Total decisions",
+    blocked: "Blocked",
+    warned: "Warned",
+    observed: "Observed",
+    uploaded: "Remote uploads",
+    byKind: "Decision types",
+    noKinds: "No decision records found.",
+  }),
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Claw Guard Security Scan",
     scannedAt: "Scanned at",

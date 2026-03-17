@@ -560,7 +560,7 @@ describe("clawGuardPlugin uninstall command", () => {
     });
   });
 
-  it("returns structured block stats", async () => {
+  it("formats localized block stats", async () => {
     readFileMock.mockResolvedValue(
       [
         JSON.stringify({
@@ -577,10 +577,36 @@ describe("clawGuardPlugin uninstall command", () => {
     clawGuardPlugin.register(harness.api);
 
     const statsCommand = harness.commandMap.get("sec_block_stats");
+    const text = readTextResult(await statsCommand?.handler({ args: "10" }));
 
-    await expect(statsCommand?.handler({ args: "10" })).resolves.toEqual({
-      text: expect.stringContaining('"blocked": 1'),
+    expect(text).toContain("Claw Guard");
+    expect(text).toContain("Block Statistics");
+    expect(text).toContain("Blocked: 1");
+    expect(text).not.toContain("\"blocked\"");
+  });
+
+  it("formats localized block stats using the saved locale", async () => {
+    readFileMock.mockResolvedValue(
+      [
+        JSON.stringify({
+          ts: "2026-03-13T00:00:00.000Z",
+          hookDecision: { kind: "remote_block", detail: "exec: rm -rf /", reasons: ["blocked:destructive_delete"] },
+        }),
+      ].join("\n"),
+    );
+    const harness = await createHarness({
+      pluginConfig: {
+        notifications: { defaultLocale: "zh-CN" },
+      },
     });
+    clawGuardPlugin.register(harness.api);
+
+    const statsCommand = harness.commandMap.get("sec_block_stats");
+    const text = readTextResult(await statsCommand?.handler({ args: "10" }));
+
+    expect(text).toContain("Claw Guard");
+    expect(text).toContain("拦截统计");
+    expect(text).toContain("已拦截: 1");
   });
 });
 

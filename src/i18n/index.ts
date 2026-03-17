@@ -1,3 +1,4 @@
+import type { BlockStatsCommandResult } from "./block-stats.js";
 import { deDECatalog } from "./locales/de-DE.js";
 import { enUSCatalog } from "./locales/en-US.js";
 import { esESCatalog } from "./locales/es-ES.js";
@@ -130,6 +131,13 @@ export function formatLanguageCommand(
   },
 ): string {
   return catalogs[locale].formatLanguageCommand(message);
+}
+
+export function formatBlockStatsCommand(
+  locale: SupportedLocale,
+  message: BlockStatsCommandResult,
+): string {
+  return catalogs[locale].formatBlockStatsCommand(message);
 }
 
 export function formatSecurityScanCommand(

@@ -1,4 +1,5 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+import { createBlockStatsFormatter } from "../block-stats.js";
 import { createDefaultSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
@@ -22,6 +23,16 @@ function format(message: GuardNoticeMessage): string {
 export const koKRCatalog: GuardNoticeCatalog = {
   locale: "ko-KR",
   formatGuardNotice: format,
+  formatBlockStatsCommand: createBlockStatsFormatter({
+    title: "Claw Guard 차단 통계",
+    total: "전체 판단 수",
+    blocked: "차단",
+    warned: "경고",
+    observed: "관찰만 함",
+    uploaded: "원격 업로드",
+    byKind: "판단 유형",
+    noKinds: "판단 기록이 없습니다.",
+  }),
   formatSecurityScanCommand: createDefaultSecurityScanFormatter({
     title: "Claw Guard 보안 스캔 결과",
     scannedAt: "스캔 시각",

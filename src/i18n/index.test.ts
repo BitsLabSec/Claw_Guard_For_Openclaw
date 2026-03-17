@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatBlockStatsCommand,
   formatGuardNotice,
   formatLanguageCommand,
   formatSecurityScanCommand,
@@ -45,6 +46,25 @@ describe("i18n notices", () => {
 
     expect(message).toContain("当前语言");
     expect(message).toContain("/sec_language auto");
+  });
+
+  it("formats localized block stats text", () => {
+    const message = formatBlockStatsCommand("zh-CN", {
+      total: 3,
+      blocked: 1,
+      warned: 1,
+      observed: 1,
+      uploaded: 0,
+      byKind: {
+        remote_block: 1,
+        remote_warn: 1,
+        observed: 1,
+      },
+    });
+
+    expect(message).toContain("Claw Guard 拦截统计");
+    expect(message).toContain("决策总数: 3");
+    expect(message).toContain("决策类型分布");
   });
 
   it("formats localized upgrade command text", () => {
