@@ -1,4 +1,5 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+import { createZhSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Claw Guard 高风险警告" : "Claw Guard 警告";
@@ -21,6 +22,26 @@ function format(message: GuardNoticeMessage): string {
 export const zhCNCatalog: GuardNoticeCatalog = {
   locale: "zh-CN",
   formatGuardNotice: format,
+  formatSecurityScanCommand: createZhSecurityScanFormatter({
+    title: "Claw Guard 安全扫描结果",
+    scannedAt: "扫描时间",
+    configTitle: "配置安全",
+    exposureTitle: "公网暴露",
+    score: "评分",
+    summary: "摘要",
+    findings: "发现问题数",
+    noFindings: "未发现公网暴露问题。",
+    clean: "未发现配置安全问题。",
+    details: "详情",
+    recommendation: "建议",
+    path: "位置",
+    severity: {
+      critical: "严重",
+      high: "高",
+      medium: "中",
+      low: "低",
+    },
+  }),
   formatLanguageCommand(message) {
     if (message.mode === "help") {
       return [

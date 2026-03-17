@@ -1,4 +1,5 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+import { createDefaultSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Trevozhnoe preduprezhdenie Claw Guard" : "Preduprezhdenie Claw Guard";
@@ -21,6 +22,26 @@ function format(message: GuardNoticeMessage): string {
 export const ruRUCatalog: GuardNoticeCatalog = {
   locale: "ru-RU",
   formatGuardNotice: format,
+  formatSecurityScanCommand: createDefaultSecurityScanFormatter({
+    title: "Rezultat skanirovaniya bezopasnosti Claw Guard",
+    scannedAt: "Vremya skanirovaniya",
+    configTitle: "Bezopasnost konfiguratsii",
+    exposureTitle: "Publichnaya ekspozitsiya",
+    score: "Otsenka",
+    summary: "Svodka",
+    findings: "Kolichestvo problem",
+    noFindings: "Problem publichnoy ekspozitsii ne obnaruzheno.",
+    clean: "Problem bezopasnosti konfiguratsii ne obnaruzheno.",
+    details: "Podrobnosti",
+    recommendation: "Rekomendatsiya",
+    path: "Put",
+    severity: {
+      critical: "Kritichno",
+      high: "Vysokiy",
+      medium: "Sredniy",
+      low: "Nizkiy",
+    },
+  }),
   formatLanguageCommand(message) {
     if (message.mode === "help") {
       return [

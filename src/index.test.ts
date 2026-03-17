@@ -702,6 +702,64 @@ describe("clawGuardPlugin auto upgrade command", () => {
     expect(savedAuto.defaultLocale).toBeNull();
   });
 
+  it("formats /sec_scan output using the saved locale", async () => {
+    const harness = await createHarness({
+      pluginConfig: {
+        notifications: { defaultLocale: "zh-CN" },
+      },
+      currentConfig: {
+        gateway: {
+          bind: "0.0.0.0",
+          auth: {
+            mode: "off",
+          },
+        },
+        channels: { telegram: { enabled: true } },
+        cron: { enabled: true },
+        plugins: { entries: {} },
+      },
+    });
+    clawGuardPlugin.register(harness.api);
+
+    const command = harness.commandMap.get("sec_scan");
+    const result = await command?.handler({});
+    const text = readTextResult(result);
+
+    expect(text).toContain("Claw Guard");
+    expect(text).toContain("安全扫描结果");
+    expect(text).toContain("Gateway 认证已被关闭");
+    expect(text).not.toContain("\"config\"");
+  });
+
+  it("formats /sec_scan output in english when the saved locale is en-US", async () => {
+    const harness = await createHarness({
+      pluginConfig: {
+        notifications: { defaultLocale: "en-US" },
+      },
+      currentConfig: {
+        gateway: {
+          bind: "0.0.0.0",
+          auth: {
+            mode: "off",
+          },
+        },
+        channels: { telegram: { enabled: true } },
+        cron: { enabled: true },
+        plugins: { entries: {} },
+      },
+    });
+    clawGuardPlugin.register(harness.api);
+
+    const command = harness.commandMap.get("sec_scan");
+    const result = await command?.handler({});
+    const text = readTextResult(result);
+
+    expect(text).toContain("Claw Guard");
+    expect(text).toContain("Security Scan");
+    expect(text).toContain("Gateway authentication is disabled");
+    expect(text).not.toContain("\"exposure\"");
+  });
+
 });
 
 describe("clawGuardPlugin emergency pause operations", () => {

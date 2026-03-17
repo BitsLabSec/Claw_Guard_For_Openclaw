@@ -32,6 +32,37 @@ export type GuardNoticeMessage = {
 export type GuardNoticeCatalog = {
   locale: SupportedLocale;
   formatGuardNotice: (message: GuardNoticeMessage) => string;
+  formatSecurityScanCommand: (message: {
+    ok?: boolean;
+    scannedAt?: string;
+    config?: {
+      scannedAt?: string;
+      score?: number;
+      summary?: {
+        critical: number;
+        high: number;
+        medium: number;
+        low: number;
+      };
+      findings?: Array<{
+        id: string;
+        severity: "critical" | "high" | "medium" | "low";
+        title: string;
+        path?: string;
+        details?: string;
+        recommendation?: string;
+      }>;
+    };
+    exposure?: {
+      count?: number;
+      findings?: Array<{
+        id: string;
+        severity: "high" | "medium" | "low";
+        title: string;
+        details?: string;
+      }>;
+    };
+  }) => string;
   formatLanguageCommand: (message: {
     currentLocale?: string;
     savedLocale?: string | null;

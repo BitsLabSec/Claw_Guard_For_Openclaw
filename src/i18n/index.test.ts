@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatGuardNotice,
   formatLanguageCommand,
+  formatSecurityScanCommand,
   formatUpgradeCommand,
   resolveNoticeLocale,
   resolveSupportedLocale,
@@ -55,5 +56,36 @@ describe("i18n notices", () => {
 
     expect(message).toContain("Dangerous action");
     expect(message).toContain("/sec_openclaw_upgrade confirm ABC123");
+  });
+
+  it("formats localized security scan text", () => {
+    const message = formatSecurityScanCommand("zh-CN", {
+      scannedAt: "2026-03-17T00:00:00.000Z",
+      config: {
+        score: 86,
+        summary: {
+          critical: 1,
+          high: 0,
+          medium: 1,
+          low: 0,
+        },
+        findings: [
+          {
+            id: "gateway-auth-disabled",
+            severity: "critical",
+            title: "Gateway authentication is disabled",
+            path: "gateway.auth.mode",
+          },
+        ],
+      },
+      exposure: {
+        count: 0,
+        findings: [],
+      },
+    });
+
+    expect(message).toContain("Claw Guard 安全扫描结果");
+    expect(message).toContain("Gateway 认证已被关闭");
+    expect(message).toContain("未发现公网暴露问题");
   });
 });

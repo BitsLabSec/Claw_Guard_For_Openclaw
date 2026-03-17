@@ -6,6 +6,7 @@ import { jaJPCatalog } from "./locales/ja-JP.js";
 import { koKRCatalog } from "./locales/ko-KR.js";
 import { ruRUCatalog } from "./locales/ru-RU.js";
 import { zhCNCatalog } from "./locales/zh-CN.js";
+import type { SecurityScanCommandResult } from "./security-scan.js";
 import { SUPPORTED_LOCALES, type GuardNoticeCatalog, type GuardNoticeMessage, type SupportedLocale } from "./types.js";
 
 const catalogs: Record<SupportedLocale, GuardNoticeCatalog> = {
@@ -129,6 +130,13 @@ export function formatLanguageCommand(
   },
 ): string {
   return catalogs[locale].formatLanguageCommand(message);
+}
+
+export function formatSecurityScanCommand(
+  locale: SupportedLocale,
+  message: SecurityScanCommandResult,
+): string {
+  return catalogs[locale].formatSecurityScanCommand(message);
 }
 
 export function formatUpgradeCommand(

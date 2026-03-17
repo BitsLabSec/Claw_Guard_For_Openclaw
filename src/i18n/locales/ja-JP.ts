@@ -1,4 +1,5 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+import { createDefaultSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Claw Guard 高リスク警告" : "Claw Guard 警告";
@@ -21,6 +22,26 @@ function format(message: GuardNoticeMessage): string {
 export const jaJPCatalog: GuardNoticeCatalog = {
   locale: "ja-JP",
   formatGuardNotice: format,
+  formatSecurityScanCommand: createDefaultSecurityScanFormatter({
+    title: "Claw Guard セキュリティスキャン結果",
+    scannedAt: "スキャン時刻",
+    configTitle: "設定セキュリティ",
+    exposureTitle: "公開露出",
+    score: "スコア",
+    summary: "概要",
+    findings: "検出数",
+    noFindings: "公開露出の問題は見つかりませんでした。",
+    clean: "設定セキュリティの問題は見つかりませんでした。",
+    details: "詳細",
+    recommendation: "推奨対応",
+    path: "パス",
+    severity: {
+      critical: "重大",
+      high: "高",
+      medium: "中",
+      low: "低",
+    },
+  }),
   formatLanguageCommand(message) {
     if (message.mode === "help") {
       return [
