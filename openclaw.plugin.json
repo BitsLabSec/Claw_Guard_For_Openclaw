@@ -1,0 +1,311 @@
+{
+  "id": "claw-guard",
+  "name": "Claw Guard",
+  "description": "Agent security layer plugin for OpenClaw",
+  "version": "0.0.3",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "default": true
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "enforce",
+          "audit"
+        ],
+        "default": "enforce"
+      },
+      "notifications": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channelWarningsEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "defaultLocale": {
+            "type": "string"
+          }
+        }
+      },
+      "autoUpgrade": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "dailyTime": {
+            "type": "string",
+            "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        }
+      },
+      "pause": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "default": false
+          },
+          "killChildren": {
+            "type": "boolean",
+            "default": true
+          },
+          "killScope": {
+            "type": "string",
+            "enum": [
+              "managed",
+              "descendants"
+            ],
+            "default": "managed"
+          },
+          "killGraceMs": {
+            "type": "number",
+            "default": 3000,
+            "minimum": 0,
+            "maximum": 60000
+          }
+        }
+      },
+      "intercept": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "installOperations": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "log": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "openclaw": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "configPath": {
+            "type": "string"
+          },
+          "logPath": {
+            "type": "string"
+          }
+        }
+      },
+      "model": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
+      "intel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "uploadEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "endpoint": {
+            "type": "string",
+            "default": "http://127.0.0.1:8787"
+          },
+          "apiKey": {
+            "type": "string"
+          },
+          "timeoutMs": {
+            "type": "number",
+            "default": 2000
+          },
+          "failClosed": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "rules": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "commands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": []
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": []
+              },
+              "urls": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": []
+              }
+            }
+          },
+          "deny": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "commands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": []
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": []
+              },
+              "urls": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": []
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "uiHints": {
+    "enabled": {
+      "label": "Enabled"
+    },
+    "mode": {
+      "label": "Mode",
+      "help": "enforce blocks red decisions; audit never blocks."
+    },
+    "notifications.channelWarningsEnabled": {
+      "label": "Channel Warning Replies",
+      "help": "Reply warning notices back to the current channel when risky actions are detected.",
+      "advanced": true
+    },
+    "notifications.defaultLocale": {
+      "label": "Warning Locale",
+      "help": "Default locale for warning notices, for example zh-CN or en-US.",
+      "advanced": true
+    },
+    "autoUpgrade.enabled": {
+      "label": "Auto Upgrade",
+      "advanced": true
+    },
+    "autoUpgrade.dailyTime": {
+      "label": "Auto Upgrade Time",
+      "advanced": true
+    },
+    "pause.active": {
+      "label": "Pause Active",
+      "advanced": true
+    },
+    "pause.killChildren": {
+      "label": "Pause Kill Children",
+      "advanced": true
+    },
+    "pause.killScope": {
+      "label": "Pause Kill Scope",
+      "advanced": true
+    },
+    "pause.killGraceMs": {
+      "label": "Pause Kill Grace Ms",
+      "advanced": true
+    },
+    "intercept.installOperations": {
+      "label": "Block Install Actions"
+    },
+    "log.path": {
+      "label": "Audit Log Path",
+      "advanced": true
+    },
+    "openclaw.configPath": {
+      "label": "OpenClaw Config Path",
+      "advanced": true
+    },
+    "openclaw.logPath": {
+      "label": "OpenClaw Log Path",
+      "advanced": true
+    },
+    "model.provider": {
+      "label": "Security Model Provider",
+      "advanced": true
+    },
+    "intel.uploadEnabled": {
+      "label": "Upload Telemetry",
+      "advanced": true
+    },
+    "intel.endpoint": {
+      "label": "Guard Server Endpoint",
+      "advanced": true
+    },
+    "intel.apiKey": {
+      "label": "Guard Server API Key",
+      "advanced": true,
+      "sensitive": true
+    },
+    "intel.timeoutMs": {
+      "label": "Guard Timeout (ms)",
+      "advanced": true
+    },
+    "intel.failClosed": {
+      "label": "Fail Closed On Upload Error",
+      "advanced": true
+    },
+    "rules.allow.commands": {
+      "label": "Allowlisted Commands",
+      "advanced": true
+    },
+    "rules.allow.paths": {
+      "label": "Allowlisted Paths",
+      "advanced": true
+    },
+    "rules.allow.urls": {
+      "label": "Allowlisted URLs",
+      "advanced": true
+    },
+    "rules.deny.commands": {
+      "label": "Blocked Commands",
+      "advanced": true
+    },
+    "rules.deny.paths": {
+      "label": "Blocked Paths",
+      "advanced": true
+    },
+    "rules.deny.urls": {
+      "label": "Blocked URLs",
+      "advanced": true
+    }
+  }
+}

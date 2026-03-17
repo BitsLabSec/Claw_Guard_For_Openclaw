@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dashboard-assets/
+release/
+.tsbuildinfo
+
+ref/openclaw
+ref
+.vscode/
+temp_doc/
+temp_doc/
+AGENTS.md
+dev.md

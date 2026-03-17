@@ -1,0 +1,79 @@
+import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+
+function format(message: GuardNoticeMessage): string {
+  const title = message.severity === "red" ? "Alerta de Claw Guard" : "Aviso de Claw Guard";
+  const action =
+    message.action === "block"
+      ? "Esta accion fue bloqueada por seguridad."
+      : "Esta accion parece riesgosa. Revise antes de continuar.";
+  const reasons = message.reasons.length > 0 ? message.reasons.join(", ") : "sin detalles";
+  return [
+    title,
+    "",
+    `Herramienta: ${message.toolName}`,
+    `Solicitud: ${message.instruction}`,
+    `Motivos: ${reasons}`,
+    "",
+    action,
+  ].join("\n");
+}
+
+export const esESCatalog: GuardNoticeCatalog = {
+  locale: "es-ES",
+  formatGuardNotice: format,
+  formatLanguageCommand(message) {
+    if (message.mode === "help") {
+      return [
+        `Idioma actual: ${message.currentLocale ?? "auto"}`,
+        `Idiomas compatibles: ${message.supportedLocales.join(", ")}`,
+        "Uso:",
+        "/sec_language",
+        "/sec_language auto",
+        "/sec_language <locale>",
+      ].join("\n");
+    }
+    if (message.mode === "invalid") {
+      return [
+        `Idioma no valido: ${message.requestedLocale ?? ""}`,
+        `Idiomas compatibles: ${message.supportedLocales.join(", ")}`,
+      ].join("\n");
+    }
+    if (message.mode === "auto") {
+      return [
+        "Idioma de alertas: automatico",
+        `Idioma guardado: ${message.savedLocale ?? "auto"}`,
+      ].join("\n");
+    }
+    return [
+      `Idioma de alertas: ${message.requestedLocale ?? message.savedLocale ?? "es-ES"}`,
+      `Idioma guardado: ${message.savedLocale ?? message.requestedLocale ?? "es-ES"}`,
+    ].join("\n");
+  },
+  formatUpgradeCommand(message) {
+    return message.mode === "confirm"
+      ? [
+          "Accion peligrosa: esto actualiza OpenClaw y reinicia el Gateway. La sesion actual puede desconectarse en unos segundos.",
+          `Version objetivo: ${message.target ?? "latest"}`,
+          "Para continuar, ejecute esto dentro de 60 segundos:",
+          `/sec_openclaw_upgrade confirm ${message.token ?? ""}`,
+        ].join("\n")
+      : message.mode === "invalid_args"
+        ? "Argumentos de confirmacion no validos. Ejecute primero /sec_openclaw_upgrade para obtener un token."
+        : message.mode === "expired"
+          ? "El token de confirmacion ha caducado. Ejecute /sec_openclaw_upgrade otra vez."
+          : message.mode === "invalid_token"
+            ? "Token de confirmacion incorrecto. Use el token devuelto por el /sec_openclaw_upgrade mas reciente."
+            : message.mode === "launch_started"
+              ? [
+                  "La actualizacion se inicio en segundo plano. El Gateway se reiniciara en unos segundos y la sesion actual puede desconectarse.",
+                  `Version objetivo: ${message.target ?? "latest"}`,
+                  `config_backup: ${message.backupPath ?? "unavailable"}`,
+                  `log: ${message.logPath ?? "unavailable"}`,
+                ].join("\n")
+              : message.mode === "unsupported_platform"
+                ? "/sec_openclaw_upgrade solo es compatible con Windows, macOS y Linux."
+                : message.mode === "launch_in_progress"
+                  ? "Ya se esta iniciando una tarea de actualizacion. Intentalo de nuevo en breve."
+                  : `No se pudo iniciar la actualizacion: ${message.error ?? "error desconocido"}`;
+  },
+};

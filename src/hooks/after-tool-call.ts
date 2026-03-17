@@ -1,0 +1,88 @@
+import { buildRemoteDecision } from "./decision-log.js";
+import { maybeSendHookWarning, type HookInstallContext } from "./shared.js";
+import { buildPayload } from "./shared.js";
+import { buildSkillHashRequest, computeSkillArtifactHash, detectSkillHashProbeAfterToolCall } from "./skill-hash.js";
+
+// Downloaded skills only exist after the command completes, so the hash check runs here as a best-effort follow-up.
+export function registerAfterToolCallHook(context: HookInstallContext): void {
+  const { api, cfg, pluginId, opts } = context;
+
+  api.on?.("after_tool_call", async (event, ctx) => {
+    opts.onSignal?.({ hook: "after_tool_call", status: "seen", detail: `tool:${event.toolName}` });
+
+    if (!opts.checkSkillHash) {
+      return;
+    }
+
+    try {
+      const skillProbe = await detectSkillHashProbeAfterToolCall(event);
+      if (!skillProbe) {
+        return;
+      }
+
+      const { hash } = await computeSkillArtifactHash(skillProbe);
+      const verdict = await opts.checkSkillHash(
+        buildSkillHashRequest({
+          pluginId,
+          source: "after_tool_call",
+          probe: skillProbe,
+          hash,
+        }),
+      );
+
+      if (!verdict) {
+        return;
+      }
+
+      const payload = buildPayload(cfg, pluginId, {
+        kind: "command",
+        source: "after_tool_call",
+        instruction: skillProbe.instruction,
+        labels: skillProbe.labels,
+        toolName: event.toolName,
+        metadata: {
+          ...(skillProbe.metadata ?? {}),
+          artifactPath: skillProbe.artifactPath,
+          artifactName: skillProbe.artifactName,
+          artifactType: skillProbe.artifactType,
+          hashAlgorithm: "sha256",
+          hash,
+        },
+        sessionKey: ctx.sessionKey,
+        sessionId: ctx.sessionId,
+        runId: ctx.runId,
+        toolCallId: ctx.toolCallId,
+      });
+
+      await opts.recordDecision?.(buildRemoteDecision(payload, verdict));
+      await opts.recordEvent?.(payload, verdict);
+
+      if (verdict.decision === "block" || verdict.decision === "warn") {
+        await maybeSendHookWarning({
+          api,
+          cfg,
+          getNotificationLocale: opts.getNotificationLocale,
+          sessionKey: ctx.sessionKey,
+          severity: verdict.decision === "block" ? "red" : "yellow",
+          action: "warn",
+          toolName: event.toolName,
+          instruction: skillProbe.instruction,
+          reasons: verdict.reasons,
+        });
+        opts.onSignal?.({
+          hook: "after_tool_call",
+          status: "warned",
+          detail: `${event.toolName}: ${skillProbe.instruction}`,
+        });
+      } else {
+        opts.onSignal?.({
+          hook: "after_tool_call",
+          status: "uploaded",
+          detail: `${event.toolName}: ${skillProbe.artifactName}`,
+        });
+      }
+    } catch (error) {
+      api.logger.warn(`claw-guard skill hash follow-up failed: ${String(error)}`);
+    }
+  });
+}

@@ -1,0 +1,79 @@
+import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+
+function format(message: GuardNoticeMessage): string {
+  const title = message.severity === "red" ? "Claw Guard Alarm" : "Claw Guard Warnung";
+  const action =
+    message.action === "block"
+      ? "Diese Aktion wurde aus Sicherheitsgruenden blockiert."
+      : "Diese Aktion wirkt riskant. Bitte pruefen Sie sie vor dem Fortfahren.";
+  const reasons = message.reasons.length > 0 ? message.reasons.join(", ") : "nicht angegeben";
+  return [
+    title,
+    "",
+    `Tool: ${message.toolName}`,
+    `Anfrage: ${message.instruction}`,
+    `Gruende: ${reasons}`,
+    "",
+    action,
+  ].join("\n");
+}
+
+export const deDECatalog: GuardNoticeCatalog = {
+  locale: "de-DE",
+  formatGuardNotice: format,
+  formatLanguageCommand(message) {
+    if (message.mode === "help") {
+      return [
+        `Aktuelle Sprache: ${message.currentLocale ?? "auto"}`,
+        `Unterstützte Sprachen: ${message.supportedLocales.join(", ")}`,
+        "Verwendung:",
+        "/sec_language",
+        "/sec_language auto",
+        "/sec_language <locale>",
+      ].join("\n");
+    }
+    if (message.mode === "invalid") {
+      return [
+        `Ungültige Sprache: ${message.requestedLocale ?? ""}`,
+        `Unterstützte Sprachen: ${message.supportedLocales.join(", ")}`,
+      ].join("\n");
+    }
+    if (message.mode === "auto") {
+      return [
+        "Warnsprache: automatisch",
+        `Gespeicherte Sprache: ${message.savedLocale ?? "auto"}`,
+      ].join("\n");
+    }
+    return [
+      `Warnsprache: ${message.requestedLocale ?? message.savedLocale ?? "de-DE"}`,
+      `Gespeicherte Sprache: ${message.savedLocale ?? message.requestedLocale ?? "de-DE"}`,
+    ].join("\n");
+  },
+  formatUpgradeCommand(message) {
+    return message.mode === "confirm"
+      ? [
+          "Gefaehrliche Aktion: Dies aktualisiert OpenClaw und startet das Gateway neu. Die aktuelle Sitzung kann in wenigen Sekunden getrennt werden.",
+          `Zielversion: ${message.target ?? "latest"}`,
+          "Zum Fortfahren innerhalb von 60 Sekunden ausfuehren:",
+          `/sec_openclaw_upgrade confirm ${message.token ?? ""}`,
+        ].join("\n")
+      : message.mode === "invalid_args"
+        ? "Ungueltige Bestaetigungsparameter. Fuehren Sie zuerst /sec_openclaw_upgrade aus, um einen Bestaetigungscode zu erhalten."
+        : message.mode === "expired"
+          ? "Der Bestaetigungscode ist abgelaufen. Fuehren Sie /sec_openclaw_upgrade erneut aus."
+          : message.mode === "invalid_token"
+            ? "Falscher Bestaetigungscode. Verwenden Sie den zuletzt von /sec_openclaw_upgrade zurueckgegebenen Code."
+            : message.mode === "launch_started"
+              ? [
+                  "Upgrade im Hintergrund gestartet. Das Gateway wird in wenigen Sekunden neu gestartet, und die aktuelle Sitzung kann getrennt werden.",
+                  `Zielversion: ${message.target ?? "latest"}`,
+                  `config_backup: ${message.backupPath ?? "unavailable"}`,
+                  `log: ${message.logPath ?? "unavailable"}`,
+                ].join("\n")
+              : message.mode === "unsupported_platform"
+                ? "/sec_openclaw_upgrade wird nur unter Windows, macOS und Linux unterstuetzt."
+                : message.mode === "launch_in_progress"
+                  ? "Eine Upgrade-Aufgabe wird bereits gestartet. Bitte versuchen Sie es gleich erneut."
+                  : `Upgrade-Start fehlgeschlagen: ${message.error ?? "unbekannter Fehler"}`;
+  },
+};

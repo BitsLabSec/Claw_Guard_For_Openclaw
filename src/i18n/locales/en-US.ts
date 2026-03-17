@@ -1,0 +1,86 @@
+import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+
+function format(message: GuardNoticeMessage): string {
+  const title = message.severity === "red" ? "Claw Guard Alert" : "Claw Guard Warning";
+  const action =
+    message.action === "block"
+      ? "This action was blocked for safety."
+      : "This action was flagged as risky. Please review it carefully.";
+  const reasons = message.reasons.length > 0 ? message.reasons.join(", ") : "unspecified";
+  return [
+    title,
+    "",
+    `Tool: ${message.toolName}`,
+    `Request: ${message.instruction}`,
+    `Reasons: ${reasons}`,
+    "",
+    action,
+  ].join("\n");
+}
+
+export const enUSCatalog: GuardNoticeCatalog = {
+  locale: "en-US",
+  formatGuardNotice: format,
+  formatLanguageCommand(message) {
+    if (message.mode === "help") {
+      return [
+        `Current language: ${message.currentLocale ?? "auto"}`,
+        `Supported: ${message.supportedLocales.join(", ")}`,
+        "Usage:",
+        "/sec_language",
+        "/sec_language auto",
+        "/sec_language <locale>",
+      ].join("\n");
+    }
+    if (message.mode === "invalid") {
+      return [
+        `Invalid language: ${message.requestedLocale ?? ""}`,
+        `Supported: ${message.supportedLocales.join(", ")}`,
+      ].join("\n");
+    }
+    if (message.mode === "auto") {
+      return [
+        "Notice language: auto",
+        `Saved language: ${message.savedLocale ?? "auto"}`,
+      ].join("\n");
+    }
+    return [
+      `Notice language: ${message.requestedLocale ?? message.savedLocale ?? "en-US"}`,
+      `Saved language: ${message.savedLocale ?? message.requestedLocale ?? "en-US"}`,
+    ].join("\n");
+  },
+  formatUpgradeCommand(message) {
+    if (message.mode === "confirm") {
+      return [
+        "Dangerous action: this upgrades OpenClaw and restarts the Gateway. The current session may disconnect within a few seconds.",
+        `Target version: ${message.target ?? "latest"}`,
+        "To continue, run within 60 seconds:",
+        `/sec_openclaw_upgrade confirm ${message.token ?? ""}`,
+      ].join("\n");
+    }
+    if (message.mode === "invalid_args") {
+      return "Invalid confirmation arguments. Run /sec_openclaw_upgrade first to get a confirmation token.";
+    }
+    if (message.mode === "expired") {
+      return "Confirmation token expired. Run /sec_openclaw_upgrade again to get a new token.";
+    }
+    if (message.mode === "invalid_token") {
+      return "Invalid confirmation token. Use the token returned by the most recent /sec_openclaw_upgrade.";
+    }
+    if (message.mode === "launch_started") {
+      return [
+        "Upgrade started in the background. The Gateway will restart within a few seconds, and the current session may disconnect.",
+        `Target version: ${message.target ?? "latest"}`,
+        `config_backup: ${message.backupPath ?? "unavailable"}`,
+        `log: ${message.logPath ?? "unavailable"}`,
+      ].join("\n");
+    }
+    if (message.mode === "unsupported_platform") {
+      return "/sec_openclaw_upgrade is only supported on Windows, macOS, and Linux.";
+    }
+    if (message.mode === "launch_in_progress") {
+      return "An upgrade task is already starting. Try again shortly.";
+    }
+    return `Failed to start upgrade: ${message.error ?? "unknown error"}`;
+  },
+};

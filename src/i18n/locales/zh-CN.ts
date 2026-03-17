@@ -1,0 +1,86 @@
+import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
+
+function format(message: GuardNoticeMessage): string {
+  const title = message.severity === "red" ? "Claw Guard 高风险警告" : "Claw Guard 警告";
+  const action =
+    message.action === "block"
+      ? "该操作已被安全策略拦截。"
+      : "该操作被判定为存在风险，请先确认再继续。";
+  const reasons = message.reasons.length > 0 ? message.reasons.join("，") : "未说明";
+  return [
+    title,
+    "",
+    `工具：${message.toolName}`,
+    `请求：${message.instruction}`,
+    `原因：${reasons}`,
+    "",
+    action,
+  ].join("\n");
+}
+
+export const zhCNCatalog: GuardNoticeCatalog = {
+  locale: "zh-CN",
+  formatGuardNotice: format,
+  formatLanguageCommand(message) {
+    if (message.mode === "help") {
+      return [
+        `当前语言：${message.currentLocale ?? "auto"}`,
+        `支持语言：${message.supportedLocales.join("、")}`,
+        "用法：",
+        "/sec_language",
+        "/sec_language auto",
+        "/sec_language <locale>",
+      ].join("\n");
+    }
+    if (message.mode === "invalid") {
+      return [
+        `无效语言：${message.requestedLocale ?? ""}`,
+        `支持语言：${message.supportedLocales.join("、")}`,
+      ].join("\n");
+    }
+    if (message.mode === "auto") {
+      return [
+        "告警语言：自动",
+        `已保存语言：${message.savedLocale ?? "auto"}`,
+      ].join("\n");
+    }
+    return [
+      `告警语言：${message.requestedLocale ?? message.savedLocale ?? "zh-CN"}`,
+      `已保存语言：${message.savedLocale ?? message.requestedLocale ?? "zh-CN"}`,
+    ].join("\n");
+  },
+  formatUpgradeCommand(message) {
+    if (message.mode === "confirm") {
+      return [
+        "危险操作：这会升级 OpenClaw 并重启 Gateway，当前会话可能在几秒内断开。",
+        `目标版本：${message.target ?? "latest"}`,
+        "如需继续，请在 60 秒内执行：",
+        `/sec_openclaw_upgrade confirm ${message.token ?? ""}`,
+      ].join("\n");
+    }
+    if (message.mode === "invalid_args") {
+      return "确认参数无效。请先执行 /sec_openclaw_upgrade 获取确认码。";
+    }
+    if (message.mode === "expired") {
+      return "确认码已过期。请重新执行 /sec_openclaw_upgrade 获取新的确认码。";
+    }
+    if (message.mode === "invalid_token") {
+      return "确认码错误。请使用最近一次 /sec_openclaw_upgrade 返回的确认码。";
+    }
+    if (message.mode === "launch_started") {
+      return [
+        "升级任务已在后台启动，Gateway 会在几秒内重启，当前会话可能断开。",
+        `目标版本: ${message.target ?? "latest"}`,
+        `config_backup: ${message.backupPath ?? "unavailable"}`,
+        `log: ${message.logPath ?? "unavailable"}`,
+      ].join("\n");
+    }
+    if (message.mode === "unsupported_platform") {
+      return "/sec_openclaw_upgrade 仅支持 Windows、macOS 和 Linux。";
+    }
+    if (message.mode === "launch_in_progress") {
+      return "已有升级任务正在启动中，请稍后再试。";
+    }
+    return `启动升级失败: ${message.error ?? "未知错误"}`;
+  },
+};

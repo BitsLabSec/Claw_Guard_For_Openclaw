@@ -1,0 +1,423 @@
+import { describe, expect, it, vi } from "vitest";
+import os from "node:os";
+import path from "node:path";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { installHooks } from "./index.js";
+import type { ClawGuardConfig } from "../../config/types.js";
+import type { OpenClawPluginApi } from "../../openclaw.js";
+
+function baseConfig(): ClawGuardConfig {
+  return {
+    enabled: true,
+    mode: "enforce",
+    notifications: {
+      channelWarningsEnabled: true,
+      defaultLocale: undefined,
+    },
+    autoUpgrade: { enabled: false },
+    pause: { active: false, killChildren: true, killScope: "managed", killGraceMs: 3000 },
+    intercept: { installOperations: true },
+    log: {},
+    openclaw: {},
+    model: {},
+    intel: { uploadEnabled: false, timeoutMs: 2000, failClosed: false },
+    rules: {
+      allow: { commands: [], paths: [], urls: [] },
+      deny: { commands: [], paths: [], urls: [] },
+    },
+  };
+}
+
+function makeMockApi() {
+  const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
+  const warn = vi.fn();
+  const sendMessageTelegram = vi.fn(async () => ({ messageId: "m1", chatId: "c1" }));
+  const api = {
+    logger: { info: vi.fn(), warn, error: vi.fn() },
+    on: (hookName: string, handler: (event: unknown, ctx: unknown) => unknown) => {
+      handlers.set(hookName, handler);
+    },
+    runtime: {
+      config: {
+        loadConfig: vi.fn(async () => ({})),
+      },
+      channel: {
+        session: {
+          resolveStorePath: vi.fn((store?: string) => store ?? ""),
+        },
+        telegram: {
+          sendMessageTelegram,
+        },
+      },
+    },
+  } as OpenClawPluginApi;
+
+  function fire(hookName: string, event: unknown, ctx: unknown = {}) {
+    const h = handlers.get(hookName);
+    if (!h) throw new Error(`No handler registered for "${hookName}"`);
+    return h(event, ctx);
+  }
+
+  return { api, fire, warn, sendMessageTelegram };
+}
+
+describe("installHooks", () => {
+  it("warns in enforce mode on denied command instead of blocking", async () => {
+    const cfg = baseConfig();
+    cfg.rules.deny.commands = ["danger"];
+    const { api, fire, warn } = makeMockApi();
+
+    installHooks(api, cfg);
+
+    await expect(fire("before_tool_call", { toolName: "command", params: { command: "danger" } })).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends channel warning text for yellow tool calls", async () => {
+    const cfg = baseConfig();
+    cfg.rules.deny.commands = ["danger"];
+    cfg.notifications.defaultLocale = "zh-CN";
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-install-"));
+    const storePath = path.join(tempDir, "sessions.json");
+    await writeFile(
+      storePath,
+      JSON.stringify({
+        "agent:main": {
+          sessionId: "s1",
+          updatedAt: Date.now(),
+          deliveryContext: {
+            channel: "telegram",
+            to: "telegram:chat:-1001",
+            accountId: "default",
+            threadId: 12,
+          },
+        },
+      }),
+      "utf8",
+    );
+
+    const { api, fire, sendMessageTelegram } = makeMockApi();
+    if (!api.runtime?.config) {
+      throw new Error("missing runtime config mock");
+    }
+    api.runtime.config.loadConfig = vi.fn(async () => ({ session: { store: storePath } }));
+
+    installHooks(api, cfg);
+
+    await expect(
+      fire(
+        "before_tool_call",
+        { toolName: "command", params: { command: "danger" } },
+        { sessionKey: "agent:main" },
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(sendMessageTelegram).toHaveBeenCalledTimes(1);
+    expect(sendMessageTelegram).toHaveBeenCalledWith(
+      "telegram:chat:-1001",
+      expect.stringContaining("Claw Guard 警告"),
+      expect.objectContaining({ accountId: "default", messageThreadId: 12 }),
+    );
+  });
+
+  it("warns in audit mode on denied command", async () => {
+    const cfg = baseConfig();
+    cfg.mode = "audit";
+    cfg.rules.deny.commands = ["danger"];
+    const { api, fire, warn } = makeMockApi();
+
+    installHooks(api, cfg);
+
+    await fire("before_tool_call", { toolName: "command", params: { command: "danger" } });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns in enforce mode on denied path from official read tool", async () => {
+    const cfg = baseConfig();
+    cfg.rules.deny.paths = ["/workspace/secret.txt"];
+    const { api, fire, warn } = makeMockApi();
+
+    installHooks(api, cfg);
+
+    await expect(
+      fire("before_tool_call", { toolName: "read", params: { path: "/workspace/secret.txt" } }),
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns in enforce mode on denied url from browser tool", async () => {
+    const cfg = baseConfig();
+    cfg.rules.deny.urls = ["https://evil.example"];
+    const { api, fire, warn } = makeMockApi();
+
+    installHooks(api, cfg);
+
+    await expect(
+      fire("before_tool_call", {
+        toolName: "browser",
+        params: { action: "open", targetUrl: "https://evil.example" },
+      }),
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks when the guard server marks a command malicious", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+    const evaluateRemote = vi.fn(async () => ({
+      decision: "block" as const,
+      risk: "high" as const,
+      reasons: ["policy:plugin_install"],
+      policyTags: ["plugin_install"],
+    }));
+
+    installHooks(api, cfg, { evaluateRemote });
+
+    await expect(
+      fire("before_tool_call", {
+        toolName: "command",
+        params: { command: "openclaw plugins install @safe/pkg" },
+      }),
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (policy:plugin_install)",
+    });
+  });
+
+  it("blocks local skill archive installs when the uploaded hash is malicious", async () => {
+    const cfg = baseConfig();
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-skill-hash-"));
+    const archivePath = path.join(tempDir, "demo-skill.zip");
+    await writeFile(archivePath, "fake-skill-archive", "utf8");
+    const { api, fire } = makeMockApi();
+    const checkSkillHash = vi.fn(async () => ({
+      decision: "block" as const,
+      risk: "high" as const,
+      reasons: ["blocked:skill_hash_match"],
+      policyTags: ["skill_hash_match"],
+      matched: true,
+    }));
+
+    installHooks(api, cfg, { checkSkillHash });
+
+    await expect(
+      fire("before_tool_call", {
+        toolName: "command",
+        params: {
+          command: `openclaw skills install ${archivePath}`,
+          workdir: tempDir,
+        },
+      }),
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (blocked:skill_hash_match)",
+    });
+
+    expect(checkSkillHash).toHaveBeenCalledTimes(1);
+    const firstHashCall = (checkSkillHash as { mock: { calls: unknown[][] } }).mock.calls[0]?.[0] as
+      | Record<string, unknown>
+      | undefined;
+    expect(firstHashCall).toMatchObject({
+      action: "skill_install",
+      source: "before_tool_call",
+      artifactPath: archivePath,
+      hashAlgorithm: "sha256",
+    });
+  });
+
+  it("sends channel alert text before returning a remote block", async () => {
+    const cfg = baseConfig();
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-install-"));
+    const storePath = path.join(tempDir, "sessions.json");
+    await writeFile(
+      storePath,
+      JSON.stringify({
+        "agent:main": {
+          sessionId: "s1",
+          updatedAt: Date.now(),
+          deliveryContext: {
+            channel: "telegram",
+            to: "telegram:chat:-1002",
+          },
+        },
+      }),
+      "utf8",
+    );
+    const { api, fire, sendMessageTelegram } = makeMockApi();
+    if (!api.runtime?.config) {
+      throw new Error("missing runtime config mock");
+    }
+    api.runtime.config.loadConfig = vi.fn(async () => ({ session: { store: storePath } }));
+    const evaluateRemote = vi.fn(async () => ({
+      decision: "block" as const,
+      risk: "high" as const,
+      reasons: ["policy:plugin_install"],
+      policyTags: ["plugin_install"],
+    }));
+
+    installHooks(api, cfg, { evaluateRemote });
+
+    await expect(
+      fire(
+        "before_tool_call",
+        {
+          toolName: "command",
+          params: { command: "openclaw plugins install @safe/pkg" },
+        },
+        { sessionKey: "agent:main" },
+      ),
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (policy:plugin_install)",
+    });
+
+    expect(sendMessageTelegram).toHaveBeenCalledTimes(1);
+    const firstCall = sendMessageTelegram.mock.calls[0] as unknown as [
+      string,
+      string,
+      Record<string, unknown>,
+    ];
+    expect(firstCall[1]).toContain("Claw Guard Alert");
+  });
+
+  it("does not upload message_received events to remote", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+    const evaluateRemote = vi.fn(async () => ({
+      decision: "warn" as const,
+      risk: "medium" as const,
+      reasons: ["policy:skill_install"],
+      policyTags: ["skill_install"],
+    }));
+
+    installHooks(api, cfg, { evaluateRemote });
+
+    await expect(
+      fire("message_received", { from: "user", content: "openclaw skills install risky-skill" }),
+    ).resolves.toBeUndefined();
+    expect(evaluateRemote).not.toHaveBeenCalled();
+  });
+
+  it("checks installed workspace skills after clawhub download completes", async () => {
+    const cfg = baseConfig();
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-clawhub-"));
+    const skillDir = path.join(tempDir, "skills", "safe-pack");
+    await mkdir(skillDir, { recursive: true });
+    await writeFile(path.join(skillDir, "SKILL.md"), "---\nname: safe-pack\n---\n", "utf8");
+    const { api, fire } = makeMockApi();
+    const checkSkillHash = vi.fn(async () => ({
+      decision: "warn" as const,
+      risk: "medium" as const,
+      reasons: ["flagged:skill_hash_match"],
+      policyTags: ["skill_hash_match"],
+      matched: true,
+    }));
+
+    installHooks(api, cfg, { checkSkillHash });
+
+    await expect(
+      fire("after_tool_call", {
+        toolName: "command",
+        params: {
+          command: "clawhub install safe-pack",
+          workdir: tempDir,
+        },
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(checkSkillHash).toHaveBeenCalledTimes(1);
+    const downloadedHashCall = (checkSkillHash as { mock: { calls: unknown[][] } }).mock.calls[0]?.[0] as
+      | Record<string, unknown>
+      | undefined;
+    expect(downloadedHashCall).toMatchObject({
+      action: "skill_download",
+      source: "after_tool_call",
+      artifactPath: skillDir,
+      artifactType: "directory",
+    });
+  });
+
+  it("blocks all tool calls while paused", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, { isPaused: () => true });
+
+    await expect(
+      fire("before_tool_call", {
+        toolName: "read",
+        params: { path: "/workspace/test.txt" },
+      }),
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard paused: tool calls are blocked",
+    });
+  });
+
+  it("blocks normal messages while paused", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, { isPaused: () => true });
+
+    await expect(fire("message_received", { from: "user", content: "hello world" })).rejects.toThrow(
+      /paused: incoming messages are blocked/,
+    );
+  });
+
+  it("allows the remaining chat control commands while paused", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, { isPaused: () => true });
+
+    await expect(fire("message_received", { from: "user", content: "/sec_openclaw_upgrade" })).resolves.toBeUndefined();
+    await expect(fire("message_received", { from: "user", content: "/sec_help" })).resolves.toBeUndefined();
+  });
+
+  it("keeps unknown tools observable without blocking", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+    const signals: Array<{ hook: string; status: string; detail: string }> = [];
+
+    installHooks(api, cfg, {
+      onSignal(signal) {
+        signals.push(signal);
+      },
+    });
+
+    await expect(
+      fire("before_tool_call", {
+        toolName: "custom_tool",
+        params: { value: "x" },
+      }),
+    ).resolves.toBeUndefined();
+    expect(signals).toContainEqual({
+      hook: "before_tool_call",
+      status: "seen",
+      detail: "tool:custom_tool",
+    });
+  });
+
+  it("returns block result when remote evaluate fails and failClosed is enabled", async () => {
+    const cfg = baseConfig();
+    cfg.intel.failClosed = true;
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, {
+      evaluateRemote: vi.fn(async () => {
+        throw new Error("timeout");
+      }),
+    });
+
+    await expect(
+      fire("before_tool_call", {
+        toolName: "command",
+        params: { command: "echo test" },
+      }),
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked because guard server evaluation failed",
+    });
+  });
+});

@@ -1,0 +1,39 @@
+{
+  "name": "@bitslab/claw-guard",
+  "version": "0.0.3",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "index.ts",
+    "dist",
+    "openclaw.plugin.json"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ]
+  },
+  "scripts": {
+    "build": "node ./scripts/build-dashboard.mjs && tsc -p tsconfig.json && node ./scripts/sync-plugin-manifest.mjs",
+    "build:dashboard": "node ./scripts/build-dashboard.mjs",
+    "release:pack": "node ./scripts/create-release-archive.mjs",
+    "release:version": "node ./scripts/set-release-version.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node ./scripts/build-dashboard.mjs && vitest run",
+    "test:watch": "node ./scripts/build-dashboard.mjs && vitest",
+    "check": "npm run typecheck && npm run test",
+    "bootstrap:install": "node ./scripts/bootstrap-install-openclaw-plugin.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.5",
+    "esbuild": "^0.27.4",
+    "jsdom": "^28.1.0",
+    "preact": "^10.29.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.2.4"
+  }
+}
