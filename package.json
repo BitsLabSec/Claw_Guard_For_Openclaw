@@ -1,5 +1,5 @@
 {
-  "name": "@bitslab/claw-guard",
+  "name": "@bitslabguard/claw-guard",
   "version": "0.0.3",
   "type": "module",
   "main": "./dist/index.js",
