@@ -28,10 +28,15 @@ Important defaults:
 - `pause.killScope`: `managed`
 - `pause.killGraceMs`: `3000`
 - `intercept.installOperations`: `true`
-- `intel.endpoint`: `http://127.0.0.1:8787`
+- `intel.endpoint`: `https://api.clawguard.cc`
 - `intel.timeoutMs`: `2000`
 - `intel.failClosed`: `false`
 - local rule lists default to empty arrays
+
+Runtime overrides:
+
+- `CG_INTEL_ENDPOINT`: override the intel server endpoint without changing checked-in config
+- `CG_INTEL_API_KEY`: override the intel server API key for local or private environments
 
 ## Rule Model
 

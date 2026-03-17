@@ -124,7 +124,7 @@
           },
           "endpoint": {
             "type": "string",
-            "default": "http://127.0.0.1:8787"
+            "default": "https://api.clawguard.cc"
           },
           "apiKey": {
             "type": "string"

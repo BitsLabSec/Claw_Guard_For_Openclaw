@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveClawGuardConfig } from "./resolve.js";
 
 describe("resolveClawGuardConfig", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("returns defaults for empty input", () => {
     const cfg = resolveClawGuardConfig(undefined);
 
@@ -16,7 +20,7 @@ describe("resolveClawGuardConfig", () => {
     expect(cfg.intercept.installOperations).toBe(true);
     expect(cfg.model.provider).toBeUndefined();
     expect(cfg.intel.uploadEnabled).toBe(false);
-    expect(cfg.intel.endpoint).toBe("http://127.0.0.1:8787");
+    expect(cfg.intel.endpoint).toBe("https://api.clawguard.cc");
     expect(cfg.intel.timeoutMs).toBe(2000);
     expect(cfg.intel.failClosed).toBe(false);
     expect(cfg.rules.allow.commands).toEqual([]);
@@ -30,7 +34,22 @@ describe("resolveClawGuardConfig", () => {
       },
     });
 
+    expect(cfg.intel.endpoint).toBe("https://api.clawguard.cc");
+  });
+
+  it("prefers CG intel env overrides over config values", () => {
+    vi.stubEnv("CG_INTEL_ENDPOINT", "http://127.0.0.1:8787");
+    vi.stubEnv("CG_INTEL_API_KEY", "local-dev-key");
+
+    const cfg = resolveClawGuardConfig({
+      intel: {
+        endpoint: "https://api.clawguard.cc",
+        apiKey: "prod-key",
+      },
+    });
+
     expect(cfg.intel.endpoint).toBe("http://127.0.0.1:8787");
+    expect(cfg.intel.apiKey).toBe("local-dev-key");
   });
 
   it("normalizes string arrays and ignores invalid values", () => {

@@ -9,7 +9,7 @@
 - Protocol: HTTP/1.1 + JSON
 - Encoding: UTF-8
 - Content-Type: `application/json`
-- Default endpoint: `http://127.0.0.1:8787`
+- Default endpoint: `https://api.clawguard.cc`
 - Auth: optional `Authorization: Bearer <apiKey>`
 - Default timeout: `2000ms`
 - Versioning: URL prefix `/v1`

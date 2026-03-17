@@ -5,7 +5,12 @@ import type {
   PauseKillScope,
 } from "./types.js";
 
-const DEFAULT_INTEL_ENDPOINT = "http://127.0.0.1:8787";
+const DEFAULT_INTEL_ENDPOINT = "https://api.clawguard.cc";
+
+function readEnvOverride(name: string): string | undefined {
+  const value = process.env[name];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -52,6 +57,10 @@ function resolvePauseKillGraceMs(value: unknown): number {
 
 export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
   const raw = isRecord(value) ? value : {};
+  // Environment overrides keep the checked-in config production-safe while
+  // letting local development point at a private test server.
+  const envIntelEndpoint = readEnvOverride("CG_INTEL_ENDPOINT");
+  const envIntelApiKey = readEnvOverride("CG_INTEL_API_KEY");
 
   const enabled = typeof raw.enabled === "boolean" ? raw.enabled : true;
   const mode = resolveMode(raw.mode);
@@ -115,11 +124,16 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
     },
     intel: {
       uploadEnabled: typeof intel.uploadEnabled === "boolean" ? intel.uploadEnabled : false,
-      endpoint:
-        typeof intel.endpoint === "string" && intel.endpoint.trim()
+      endpoint: envIntelEndpoint
+        ? envIntelEndpoint
+        : typeof intel.endpoint === "string" && intel.endpoint.trim()
           ? intel.endpoint.trim()
           : DEFAULT_INTEL_ENDPOINT,
-      apiKey: typeof intel.apiKey === "string" && intel.apiKey.trim() ? intel.apiKey.trim() : undefined,
+      apiKey: envIntelApiKey
+        ? envIntelApiKey
+        : typeof intel.apiKey === "string" && intel.apiKey.trim()
+          ? intel.apiKey.trim()
+          : undefined,
       timeoutMs:
         typeof intel.timeoutMs === "number" && Number.isFinite(intel.timeoutMs) && intel.timeoutMs > 0
           ? intel.timeoutMs
