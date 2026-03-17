@@ -9,6 +9,39 @@
 Claw Guard は、危険な Agent 操作の直前にローカル保護層を追加する OpenClaw セキュリティプラグインです。
 警告、ブロック、監査、緊急停止、dashboard 管理、任意のリモートポリシー連携を提供します。
 
+## Install
+
+OpenClaw エージェントに自動インストールさせたい場合は、次のプロンプトを送ってください。
+
+```text
+Please install the OpenClaw plugin "@bitslabguard/claw-guard" for me.
+Use the standard OpenClaw plugin install flow, enable the plugin after installation if needed, and then verify the install result by checking the plugin info for "claw-guard".
+```
+
+## Install From npm
+
+npm から直接インストールする場合:
+
+```bash
+openclaw plugins install @bitslabguard/claw-guard
+```
+
+特定バージョンを指定する場合:
+
+```bash
+openclaw plugins install @bitslabguard/claw-guard@0.0.3
+```
+
+## What It Does
+
+- OpenClaw hooks による危険なツール呼び出しの検査
+- コマンド、パス、URL に対するローカル allow/deny ルール
+- ローカライズされた警告やブロック通知をチャネルへ返信
+- 状態、スキャン、停止、再開、設定を扱う内蔵 dashboard
+- スナップショット復元付きの緊急 pause / resume
+- 構造化監査ログ
+- `Claw_Guard_Server` への任意のイベント送信
+
 ## 主な機能
 
 - OpenClaw hooks による危険なツール呼び出しの検査
@@ -30,12 +63,46 @@ Claw Guard は、危険な Agent 操作の直前にローカル保護層を追�
 - `/sec_language [auto|locale]`
 - `/sec_block_stats [count]`
 
+## Dashboard
+
+Claw Guard には Preact ベースの dashboard が内蔵されています。
+
+dashboard では次の機能を利用できます。
+
+- 実行状態の確認
+- 最近の hook シグナル
+- 監査サマリー
+- セキュリティスキャン
+- pause / resume 操作
+- `autoUpgrade`、言語、intercept、intel、pause 既定値の設定
+
 ## インストール
 
 ### 前提条件
 
 - Node.js `>=20`
 - `PATH` 上で利用可能な OpenClaw
+
+### GitHub Release からインストール
+
+通常ユーザーには、GitHub Releases の最新 zip をそのまま使う方法が最も簡単です。
+OpenClaw は `.zip` プラグインアーカイブを直接インストールできます。
+
+1. このプロジェクトの GitHub Releases ページを開きます。
+2. `claw-guard-v0.0.3.zip` のような最新アセットをダウンロードします。
+3. 次を実行します。
+
+```bash
+openclaw plugins install /path/to/claw-guard-v0.0.3.zip
+```
+
+4. インストール結果を確認します。
+
+```bash
+openclaw plugins info claw-guard
+```
+
+実行中の Gateway がまだ新しいプラグインを読み込んでいない場合は、一度 OpenClaw を再起動してください。
 
 ### ローカル開発インストール
 
@@ -57,6 +124,12 @@ openclaw plugins install -l ./Claw_Guard
 npm run bootstrap:install -- --source local --path .
 ```
 
+よく使うフラグ:
+
+- `--skip-doctor`
+- `--no-restart`
+- `--dry-run`
+
 ## 開発
 
 ```bash
@@ -76,3 +149,10 @@ npm run release:pack
 ```
 
 詳細は [docs/release.md](./docs/release.md) を参照してください。
+
+## Project Docs
+
+- [docs/README.md](./docs/README.md)
+- [docs/architecture.md](./docs/architecture.md)
+- [docs/release.md](./docs/release.md)
+- [docs/server-api.md](./docs/server-api.md)

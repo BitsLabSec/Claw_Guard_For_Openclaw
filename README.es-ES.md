@@ -8,6 +8,39 @@
 
 Claw Guard es un plugin de seguridad para OpenClaw que agrega una capa de proteccion local antes de ejecutar acciones de agente arriesgadas.
 
+## Install
+
+Si quieres que el agente de OpenClaw haga la instalacion automaticamente, enviale este prompt:
+
+```text
+Please install the OpenClaw plugin "@bitslabguard/claw-guard" for me.
+Use the standard OpenClaw plugin install flow, enable the plugin after installation if needed, and then verify the install result by checking the plugin info for "claw-guard".
+```
+
+## Install From npm
+
+Instalacion directa desde npm:
+
+```bash
+openclaw plugins install @bitslabguard/claw-guard
+```
+
+Para una version especifica:
+
+```bash
+openclaw plugins install @bitslabguard/claw-guard@0.0.3
+```
+
+## What It Does
+
+- Inspeccion de llamadas de herramientas mediante hooks de OpenClaw
+- Reglas locales allow/deny para comandos, rutas y URL
+- Avisos localizados de warning o bloqueo enviados al canal
+- Dashboard integrado para estado, escaneos, pause, resume y configuracion
+- Pausa de emergencia con recuperacion por snapshot
+- Registros de auditoria estructurados
+- Integracion opcional con `Claw_Guard_Server`
+
 ## Funciones principales
 
 - Inspeccion de llamadas de herramientas mediante hooks de OpenClaw
@@ -29,13 +62,56 @@ Claw Guard es un plugin de seguridad para OpenClaw que agrega una capa de protec
 - `/sec_language [auto|locale]`
 - `/sec_block_stats [count]`
 
+## Dashboard
+
+Claw Guard incluye un dashboard integrado basado en Preact.
+
+- estado de ejecucion
+- senales recientes de hooks
+- resumen de auditoria
+- escaneos de seguridad
+- acciones de pause y resume
+- ajustes de `autoUpgrade`, idioma, intercept, intel y pause por defecto
+
 ## Instalacion
+
+### Requisitos
+
+- Node.js `>=20`
+- Una instalacion de OpenClaw disponible en `PATH`
+
+### Instalacion desde GitHub Release
+
+Para la mayoria de usuarios, la forma mas simple es instalar el ultimo zip publicado en GitHub Releases.
+OpenClaw puede instalar directamente archivos `.zip` de plugins.
+
+```bash
+openclaw plugins install /path/to/claw-guard-v0.0.3.zip
+```
+
+Verificacion:
+
+```bash
+openclaw plugins info claw-guard
+```
+
+### Instalacion local de desarrollo
 
 ```bash
 npm install
 npm run build
 openclaw plugins install -l .
 ```
+
+### Instalador bootstrap
+
+```bash
+npm run bootstrap:install -- --source local --path .
+```
+
+- `--skip-doctor`
+- `--no-restart`
+- `--dry-run`
 
 ## Desarrollo
 
@@ -47,8 +123,17 @@ npm test
 npm run check
 ```
 
+## Release
+
+```bash
+npm run release:version -- 0.0.3
+npm run build
+npm run release:pack
+```
+
 ## Documentacion
 
 - [docs/README.md](./docs/README.md)
 - [docs/architecture.md](./docs/architecture.md)
 - [docs/release.md](./docs/release.md)
+- [docs/server-api.md](./docs/server-api.md)

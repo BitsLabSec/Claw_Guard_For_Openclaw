@@ -9,6 +9,29 @@
 Claw Guard 是一个 OpenClaw 安全插件，用于在高风险 Agent 行为真正执行前增加一层本地防护。
 它可以执行告警、阻断、审计、紧急暂停、dashboard 管理，并可选接入远程策略服务。
 
+## Install
+
+如果你希望 OpenClaw 代理自动帮你安装插件，可以直接发送下面这段提示词：
+
+```text
+请帮我安装 OpenClaw 插件“@bitslabguard/claw-guard”。
+请使用标准的 OpenClaw 插件安装流程；如果安装后需要启用插件，也请一并完成；最后通过检查 “claw-guard” 的插件信息来确认安装结果。
+```
+
+## Install From npm
+
+如果你希望直接通过 npm 安装 Claw Guard，可以执行：
+
+```bash
+openclaw plugins install @bitslabguard/claw-guard
+```
+
+安装指定版本：
+
+```bash
+openclaw plugins install @bitslabguard/claw-guard@0.0.3
+```
+
 ## 项目能力
 
 - 通过 OpenClaw hooks 拦截高风险工具调用
@@ -18,6 +41,18 @@ Claw Guard 是一个 OpenClaw 安全插件，用于在高风险 Agent 行为真�
 - 支持带快照恢复的紧急暂停/恢复
 - 记录结构化审计日志
 - 可选将事件上传到 `Claw_Guard_Server` 做远程策略判断
+
+## Dashboard
+Claw Guard 内置一个基于 Preact 的 dashboard。
+
+dashboard 保留以下能力：
+
+- 运行状态查看
+- 最近 hook 信号
+- 审计摘要
+- 安全扫描
+- pause / resume 动作
+- `autoUpgrade`、语言、拦截、intel、pause 默认值等设置
 
 ## 主要功能
 
@@ -35,19 +70,6 @@ Claw Guard 是一个 OpenClaw 安全插件，用于在高风险 Agent 行为真�
   - `/sec_scan`
   - `/sec_language [auto|locale]`
   - `/sec_block_stats [count]`
-
-## Dashboard
-
-Claw Guard 内置一个基于 Preact 的 dashboard。
-
-dashboard 保留以下能力：
-
-- 运行状态查看
-- 最近 hook 信号
-- 审计摘要
-- 安全扫描
-- pause / resume 动作
-- `autoUpgrade`、语言、拦截、intel、pause 默认值等设置
 
 ## 安装
 
@@ -160,9 +182,3 @@ npm run release:pack
 - [docs/architecture.md](./docs/architecture.md)
 - [docs/release.md](./docs/release.md)
 - [docs/server-api.md](./docs/server-api.md)
-
-## Workspace 结构
-
-- `Claw_Guard/`：插件本体
-- `Claw_Guard_Server/`：可选远程策略服务
-- `openclaw/`：开发时参考的固定上游源码
