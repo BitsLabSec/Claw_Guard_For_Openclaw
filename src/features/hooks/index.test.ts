@@ -298,6 +298,19 @@ describe("installHooks", () => {
     expect(evaluateRemote).not.toHaveBeenCalled();
   });
 
+  it("does not record accepted chat messages into audit decisions", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+    const recordDecision = vi.fn();
+
+    installHooks(api, cfg, { recordDecision });
+
+    await expect(
+      fire("message_received", { from: "user", content: "hello world" }),
+    ).resolves.toBeUndefined();
+    expect(recordDecision).not.toHaveBeenCalled();
+  });
+
   it("checks installed workspace skills after clawhub download completes", async () => {
     const cfg = baseConfig();
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-clawhub-"));
