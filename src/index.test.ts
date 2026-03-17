@@ -3,15 +3,18 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
+  OpenClawPluginLogger,
   OpenClawPluginApi,
   OpenClawPluginCommandDefinition,
   OpenClawPluginHttpRouteParams,
   OpenClawPluginService,
   OpenClawPluginServiceContext,
 } from "./openclaw.js";
+import type { OpenClawUninstallLaunchResult } from "./commands/uninstall.js";
+import type { SupportedLocale } from "./i18n/types.js";
 
 const { launchOpenClawUninstall, launchOpenClawUpgrade, auditWrite, checkForOpenClawUpdate, readFileMock } = vi.hoisted(() => ({
-  launchOpenClawUninstall: vi.fn(async () => ({
+  launchOpenClawUninstall: vi.fn(async (_logger: OpenClawPluginLogger, _locale: SupportedLocale): Promise<OpenClawUninstallLaunchResult> => ({
     ok: true,
     mode: "launch_started" as const,
     logPath: "/tmp/openclaw-uninstall.log",
@@ -56,9 +59,9 @@ vi.mock("node:fs/promises", async () => {
 
 vi.mock("./commands/uninstall.js", async () => {
   const actual = await vi.importActual<typeof import("./commands/uninstall.js")>("./commands/uninstall.js");
-  launchOpenClawUninstall.mockImplementation(async (_logger, locale = "zh-CN") => ({
+  launchOpenClawUninstall.mockImplementation(async (_logger: OpenClawPluginLogger, locale: SupportedLocale = "zh-CN") => ({
     ok: true,
-    mode: "launch_started",
+    mode: "launch_started" as const,
     logPath: locale === "en-US" ? "/tmp/openclaw-uninstall-en.log" : "/tmp/openclaw-uninstall-zh.log",
   }));
   return {

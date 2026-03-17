@@ -41,29 +41,30 @@ describe("authorizeUninstallRequest", () => {
 
     const first = authorizeUninstallRequest("", 1000);
     expect(first.allowed).toBe(false);
-    expect(first.message).toContain("/uninstall confirm ");
+    expect(first.mode).toBe("confirm");
+    expect(first).toHaveProperty("token");
 
-    const token = first.message.match(/\/uninstall confirm (\S+)/)?.[1];
+    const token = first.allowed ? undefined : first.mode === "confirm" ? first.token : undefined;
     expect(token).toBeTruthy();
 
     const second = authorizeUninstallRequest(`confirm ${token}`, 1500);
-    expect(second).toEqual({ allowed: true, message: "" });
+    expect(second).toEqual({ allowed: true, mode: "allowed" });
   });
 
   it("rejects expired or invalid confirmation tokens", () => {
     resetUninstallConfirmationState();
 
     const first = authorizeUninstallRequest("", 2000);
-    const token = first.message.match(/\/uninstall confirm (\S+)/)?.[1] ?? "";
+    const token = !first.allowed && first.mode === "confirm" ? first.token : "";
 
     expect(authorizeUninstallRequest("confirm WRONG", 2500)).toEqual({
       allowed: false,
-      message: "确认码错误。请使用最近一次 /uninstall 返回的确认码。",
+      mode: "invalid_token",
     });
 
     expect(authorizeUninstallRequest(`confirm ${token}`, 2000 + 60_001)).toEqual({
       allowed: false,
-      message: "确认码已过期。请重新执行 /uninstall 获取新的确认码。",
+      mode: "expired",
     });
   });
 });
