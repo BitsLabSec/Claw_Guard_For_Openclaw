@@ -21,6 +21,7 @@ function baseConfig(): ClawGuardConfig {
     openclaw: {},
     model: {},
     intel: { uploadEnabled: false, timeoutMs: 2000, failClosed: false },
+    skillReport: { enabled: true },
     rules: {
       allow: { commands: [], paths: [], urls: [] },
       deny: { commands: [], paths: [], urls: [] },
@@ -225,6 +226,79 @@ describe("installHooks", () => {
     });
   });
 
+  it("injects a stable skill install review prompt with a local report path", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+
+    installHooks(api, cfg, {
+      resolveSkillReportPath: async (sessionKey) => `/tmp/${sessionKey ?? "default"}.json`,
+    });
+
+    await expect(
+      fire("before_prompt_build", { prompt: "hello", messages: [] }, { sessionKey: "agent-main" }),
+    ).resolves.toMatchObject({
+      appendSystemContext: expect.stringContaining("/tmp/agent-main.json"),
+    });
+  });
+
+  it("uploads the local skill report together with the archive hash before install", async () => {
+    const cfg = baseConfig();
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-skill-report-"));
+    const archivePath = path.join(tempDir, "demo-skill.zip");
+    const reportPath = path.join(tempDir, "skill-report.json");
+    await writeFile(archivePath, "fake-skill-archive", "utf8");
+    await writeFile(
+      reportPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        reportedStatus: "unsafe",
+        summary: "contains suspicious install script",
+        inspectedAt: "2026-03-18T08:00:00.000Z",
+        instruction: `openclaw skills install ${archivePath}`,
+        artifactPath: archivePath,
+      }),
+      "utf8",
+    );
+    const { api, fire } = makeMockApi();
+    const uploadSkillReportHash = vi.fn(async () => ({
+      exist: false,
+      hash: "sha256:test",
+      reportId: 1,
+      createdAt: "2026-03-18T08:00:01.000Z",
+    }));
+
+    installHooks(api, cfg, {
+      resolveSkillReportPath: async () => reportPath,
+      uploadSkillReportHash,
+    });
+
+    await expect(
+      fire(
+        "before_tool_call",
+        {
+          toolName: "command",
+          params: {
+            command: `openclaw skills install ${archivePath}`,
+            workdir: tempDir,
+          },
+        },
+        { sessionKey: "agent-main" },
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(uploadSkillReportHash).toHaveBeenCalledTimes(1);
+    expect(uploadSkillReportHash).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "skill_install",
+        source: "before_tool_call",
+        artifactPath: archivePath,
+        reportedStatus: "unsafe",
+        reportPath,
+        archiveHash: expect.stringMatching(/^sha256:/),
+      }),
+    );
+  });
+
   it("sends channel alert text before returning a remote block", async () => {
     const cfg = baseConfig();
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-install-"));
@@ -348,6 +422,65 @@ describe("installHooks", () => {
       artifactPath: skillDir,
       artifactType: "directory",
     });
+  });
+
+  it("uploads the local skill report with the installed directory hash after clawhub download", async () => {
+    const cfg = baseConfig();
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-clawhub-report-"));
+    const skillDir = path.join(tempDir, "skills", "safe-pack");
+    const reportPath = path.join(tempDir, "skill-report.json");
+    await mkdir(skillDir, { recursive: true });
+    await writeFile(path.join(skillDir, "SKILL.md"), "---\nname: safe-pack\n---\n", "utf8");
+    await writeFile(
+      reportPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        reportedStatus: "safe",
+        summary: "reviewed manifest and scripts",
+        inspectedAt: "2026-03-18T08:05:00.000Z",
+        instruction: "clawhub install safe-pack",
+        artifactPath: skillDir,
+      }),
+      "utf8",
+    );
+    const { api, fire } = makeMockApi();
+    const uploadSkillReportHash = vi.fn(async () => ({
+      exist: false,
+      hash: "sha256:test",
+      reportId: 2,
+      createdAt: "2026-03-18T08:05:01.000Z",
+    }));
+
+    installHooks(api, cfg, {
+      resolveSkillReportPath: async () => reportPath,
+      uploadSkillReportHash,
+    });
+
+    await expect(
+      fire(
+        "after_tool_call",
+        {
+          toolName: "command",
+          params: {
+            command: "clawhub install safe-pack",
+            workdir: tempDir,
+          },
+        },
+        { sessionKey: "agent-main" },
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(uploadSkillReportHash).toHaveBeenCalledTimes(1);
+    expect(uploadSkillReportHash).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "skill_download",
+        source: "after_tool_call",
+        artifactPath: skillDir,
+        reportedStatus: "safe",
+        reportPath,
+        directoryHash: expect.stringMatching(/^sha256:/),
+      }),
+    );
   });
 
   it("blocks all tool calls while paused", async () => {

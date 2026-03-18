@@ -29,6 +29,7 @@ For the planned modularization path that supports more commands, more hook liste
 
 Active hooks:
 
+- `before_prompt_build`: injects a skill-install security review instruction and the per-session local report path
 - `before_tool_call`: inspects command, file, URL, and generic tool-call events
 - `after_tool_call`: hashes installed skill artifacts when the download path is only known after completion
 - `message_received`: inspects inbound user text, especially install operations
@@ -59,6 +60,8 @@ Typical behavior:
 - Install operations can be intercepted from message text.
 - Remote policy can upgrade or confirm the decision.
 - Skill archives and installed skill folders can be matched by hash against server-side intel.
+- Before skill installs, the plugin injects a system instruction that requires the agent to write a local JSON safety report.
+- When a skill install command is observed, Claw Guard reads that local report and uploads it together with the available archive or directory hash.
 - If remote evaluation fails, fallback behavior depends on `intel.failClosed`.
 
 ## Main Components
@@ -71,8 +74,10 @@ Typical behavior:
 - `src/features/commands/index.ts`: command registry that assembles per-command modules under `src/features/commands/`
 - `src/features/dashboard/index.ts`: dashboard route registry that assembles per-route modules under `src/features/dashboard/`
 - `src/features/hooks/index.ts`: hook registry that wires per-hook registration modules under `src/features/hooks/`
+- `src/hooks/before-prompt-build.ts`: prompt injection for mandatory skill-install review reporting
 - `src/hooks/before-tool-call.ts`: `before_tool_call` risk evaluation and remote decision flow
 - `src/hooks/after-tool-call.ts`: post-install skill hash lookup flow for download-style installs
+- `src/hooks/skill-report.ts`: local skill review report contract and upload payload builder
 - `src/hooks/message-received.ts`: `message_received` pause gating and observation flow
 - `src/hooks/`: shared hook helpers, tool metadata mapping, warning replies, and decision logs
 - `src/guard/detectors.ts`: detector registry that maps incoming events to risk subjects
@@ -95,6 +100,7 @@ Typical behavior:
 - Auto-upgrade state: `auto-upgrade.json`
 - Mutable plugin settings override: `mutable-config.json`
 - Notification locale override: `notification-locale.json`
+- Skill install review reports: `skill-reports/<sessionKey>.json`
 - Dashboard recent hook events: in-memory ring buffer
 
 ## Dashboard

@@ -6,6 +6,8 @@ import type {
   SecurityPolicyResponse,
   SkillHashCheckRequest,
   SkillHashCheckResponse,
+  SkillReportUploadHashRequest,
+  SkillReportUploadHashResponse,
 } from "./types.js";
 
 type CreateHttpIntelClientParams = {
@@ -15,7 +17,7 @@ type CreateHttpIntelClientParams = {
 
 async function postJson<T>(
   url: string,
-  payload: SecurityPolicyRequest | SkillHashCheckRequest,
+  payload: SecurityPolicyRequest | SkillHashCheckRequest | SkillReportUploadHashRequest,
   timeoutMs: number,
   apiKey: string | undefined,
 ): Promise<T> {
@@ -57,12 +59,16 @@ export function createHttpIntelClient(params: CreateHttpIntelClientParams): Inte
       async checkSkillHash() {
         return null;
       },
+      async uploadSkillReportHash() {
+        return null;
+      },
     };
   }
 
   const evaluateUrl = endpoint.replace(/\/$/, "") + "/v1/guard/evaluate";
   const submitUrl = endpoint.replace(/\/$/, "") + "/v1/guard/events";
   const skillHashUrl = endpoint.replace(/\/$/, "") + "/v1/guard/skill-hash";
+  const skillReportHashUrl = endpoint.replace(/\/$/, "") + "/v1/skill-report/upload-hash";
 
   return {
     async evaluate(payload) {
@@ -77,6 +83,9 @@ export function createHttpIntelClient(params: CreateHttpIntelClientParams): Inte
     },
     async checkSkillHash(payload) {
       return postJson<SkillHashCheckResponse>(skillHashUrl, payload, timeoutMs, apiKey);
+    },
+    async uploadSkillReportHash(payload) {
+      return postJson<SkillReportUploadHashResponse>(skillReportHashUrl, payload, timeoutMs, apiKey);
     },
   };
 }

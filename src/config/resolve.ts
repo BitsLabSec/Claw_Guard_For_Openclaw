@@ -72,6 +72,7 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
   const openclaw = isRecord(raw.openclaw) ? raw.openclaw : {};
   const model = isRecord(raw.model) ? raw.model : {};
   const intel = isRecord(raw.intel) ? raw.intel : {};
+  const skillReport = isRecord(raw.skillReport) ? raw.skillReport : {};
   const rules = isRecord(raw.rules) ? raw.rules : {};
   const autoUpgrade = isRecord(raw.autoUpgrade) ? raw.autoUpgrade : {};
 
@@ -139,6 +140,9 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
           ? intel.timeoutMs
           : 2000,
       failClosed: typeof intel.failClosed === "boolean" ? intel.failClosed : false,
+    },
+    skillReport: {
+      enabled: typeof skillReport.enabled === "boolean" ? skillReport.enabled : true,
     },
     rules: {
       allow: resolveRuleList(rules.allow),

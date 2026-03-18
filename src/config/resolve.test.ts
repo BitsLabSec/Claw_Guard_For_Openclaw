@@ -23,6 +23,7 @@ describe("resolveClawGuardConfig", () => {
     expect(cfg.intel.endpoint).toBe("https://api.clawguard.cc");
     expect(cfg.intel.timeoutMs).toBe(2000);
     expect(cfg.intel.failClosed).toBe(false);
+    expect(cfg.skillReport.enabled).toBe(true);
     expect(cfg.rules.allow.commands).toEqual([]);
     expect(cfg.rules.deny.urls).toEqual([]);
   });

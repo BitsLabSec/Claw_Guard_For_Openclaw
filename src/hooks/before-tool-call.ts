@@ -17,6 +17,7 @@ import {
   type HookInstallContext,
 } from "./shared.js";
 import { buildSkillHashRequest, computeSkillArtifactHash, detectSkillHashProbeBeforeToolCall } from "./skill-hash.js";
+import { buildSkillReportUploadHashRequest, readLocalSkillReport } from "./skill-report.js";
 import type { SecurityPolicyResponse } from "../intel/types.js";
 
 function mergeRemoteVerdicts(
@@ -129,20 +130,42 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
       }
     }
 
-    if (opts.checkSkillHash) {
+    if (opts.checkSkillHash || opts.uploadSkillReportHash) {
       try {
         const skillProbe = await detectSkillHashProbeBeforeToolCall(event);
         if (skillProbe) {
           const { hash } = await computeSkillArtifactHash(skillProbe);
-          const skillHashVerdict = await opts.checkSkillHash(
-            buildSkillHashRequest({
-              pluginId,
-              source: "before_tool_call",
-              probe: skillProbe,
-              hash,
-            }),
-          );
-          remoteVerdict = mergeRemoteVerdicts(remoteVerdict, skillHashVerdict);
+          if (opts.checkSkillHash) {
+            const skillHashVerdict = await opts.checkSkillHash(
+              buildSkillHashRequest({
+                pluginId,
+                source: "before_tool_call",
+                probe: skillProbe,
+                hash,
+              }),
+            );
+            remoteVerdict = mergeRemoteVerdicts(remoteVerdict, skillHashVerdict);
+          }
+          if (opts.uploadSkillReportHash) {
+            const localReport = await readLocalSkillReport({
+              resolveSkillReportPath: opts.resolveSkillReportPath,
+              sessionKey: ctx.sessionKey,
+              instruction: skillProbe.instruction,
+              artifactPath: skillProbe.artifactPath,
+            });
+            if (localReport) {
+              await opts.uploadSkillReportHash(
+                buildSkillReportUploadHashRequest({
+                  pluginId,
+                  source: "before_tool_call",
+                  probe: skillProbe,
+                  hash,
+                  reportPath: localReport.reportPath,
+                  report: localReport.report,
+                }),
+              );
+            }
+          }
         }
       } catch (error) {
         api.logger.warn(`claw-guard skill hash evaluate failed: ${String(error)}`);

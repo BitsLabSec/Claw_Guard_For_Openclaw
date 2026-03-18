@@ -54,8 +54,42 @@ export type SkillHashCheckResponse = SecurityPolicyResponse & {
   matched: boolean;
 };
 
+export type SkillReportStatus = "safe" | "unsafe";
+
+export type SkillReportUploadHashRequest = {
+  ts: string;
+  pluginId: string;
+  source: SecurityEventSource;
+  action: "skill_install" | "skill_download";
+  uuid: string;
+  hash: string;
+  hashAlgorithm: "sha256";
+  artifactType: SkillHashArtifactType;
+  artifactPath?: string;
+  artifactName?: string;
+  archiveHash?: string;
+  directoryHash?: string;
+  reportedStatus: SkillReportStatus;
+  reportPath?: string;
+  reportSummary?: string;
+  reportContent?: Record<string, unknown>;
+  instruction: string;
+  labels: string[];
+  metadata?: Record<string, unknown>;
+};
+
+export type SkillReportUploadHashResponse = {
+  exist: boolean;
+  hash: string;
+  reportId: number;
+  createdAt: string;
+};
+
 export type IntelClient = {
   evaluate: (payload: SecurityPolicyRequest) => Promise<SecurityPolicyResponse | null>;
   submit: (payload: SecurityPolicyRequest) => Promise<void>;
   checkSkillHash: (payload: SkillHashCheckRequest) => Promise<SkillHashCheckResponse | null>;
+  uploadSkillReportHash: (
+    payload: SkillReportUploadHashRequest,
+  ) => Promise<SkillReportUploadHashResponse | null>;
 };

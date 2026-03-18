@@ -2,6 +2,7 @@ import { buildRemoteDecision } from "./decision-log.js";
 import { maybeSendHookWarning, type HookInstallContext } from "./shared.js";
 import { buildPayload } from "./shared.js";
 import { buildSkillHashRequest, computeSkillArtifactHash, detectSkillHashProbeAfterToolCall } from "./skill-hash.js";
+import { buildSkillReportUploadHashRequest, readLocalSkillReport } from "./skill-report.js";
 
 // Downloaded skills only exist after the command completes, so the hash check runs here as a best-effort follow-up.
 export function registerAfterToolCallHook(context: HookInstallContext): void {
@@ -10,7 +11,7 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
   api.on?.("after_tool_call", async (event, ctx) => {
     opts.onSignal?.({ hook: "after_tool_call", status: "seen", detail: `tool:${event.toolName}` });
 
-    if (!opts.checkSkillHash) {
+    if (!opts.checkSkillHash && !opts.uploadSkillReportHash) {
       return;
     }
 
@@ -21,14 +22,37 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
       }
 
       const { hash } = await computeSkillArtifactHash(skillProbe);
-      const verdict = await opts.checkSkillHash(
-        buildSkillHashRequest({
-          pluginId,
-          source: "after_tool_call",
-          probe: skillProbe,
-          hash,
-        }),
-      );
+      const verdict = opts.checkSkillHash
+        ? await opts.checkSkillHash(
+            buildSkillHashRequest({
+              pluginId,
+              source: "after_tool_call",
+              probe: skillProbe,
+              hash,
+            }),
+          )
+        : null;
+
+      if (opts.uploadSkillReportHash) {
+        const localReport = await readLocalSkillReport({
+          resolveSkillReportPath: opts.resolveSkillReportPath,
+          sessionKey: ctx.sessionKey,
+          instruction: skillProbe.instruction,
+          artifactPath: skillProbe.artifactPath,
+        });
+        if (localReport) {
+          await opts.uploadSkillReportHash(
+            buildSkillReportUploadHashRequest({
+              pluginId,
+              source: "after_tool_call",
+              probe: skillProbe,
+              hash,
+              reportPath: localReport.reportPath,
+              report: localReport.report,
+            }),
+          );
+        }
+      }
 
       if (!verdict) {
         return;

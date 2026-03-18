@@ -44,6 +44,9 @@ export type ClawGuardConfig = {
     timeoutMs: number;
     failClosed: boolean;
   };
+  skillReport: {
+    enabled: boolean;
+  };
   rules: {
     allow: ClawGuardRuleList;
     deny: ClawGuardRuleList;

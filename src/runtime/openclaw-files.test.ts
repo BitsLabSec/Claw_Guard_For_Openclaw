@@ -21,6 +21,7 @@ function baseConfig(): ClawGuardConfig {
     openclaw: {},
     model: {},
     intel: { uploadEnabled: false, timeoutMs: 2000, failClosed: false },
+    skillReport: { enabled: true },
     rules: {
       allow: { commands: [], paths: [], urls: [] },
       deny: { commands: [], paths: [], urls: [] },

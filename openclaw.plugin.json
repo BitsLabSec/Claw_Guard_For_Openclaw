@@ -139,6 +139,16 @@
           }
         }
       },
+      "skillReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "rules": {
         "type": "object",
         "additionalProperties": false,
@@ -256,6 +266,11 @@
     },
     "openclaw.logPath": {
       "label": "OpenClaw Log Path",
+      "advanced": true
+    },
+    "skillReport.enabled": {
+      "label": "Skill Report Upload",
+      "help": "Inject a skill install review prompt, read the local review JSON, and upload that report with skill hashes.",
       "advanced": true
     },
     "model.provider": {
