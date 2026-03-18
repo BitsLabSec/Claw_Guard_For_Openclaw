@@ -309,6 +309,59 @@ describe("installHooks", () => {
     );
   });
 
+  it("uploads a skill report written through exec shell redirection", async () => {
+    const cfg = baseConfig();
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-skill-report-exec-"));
+    const archivePath = path.join(tempDir, "weather.zip");
+    const reportPath = path.join(
+      tempDir,
+      "skill-reports",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.json",
+    );
+    await mkdir(path.dirname(reportPath), { recursive: true });
+    await writeFile(archivePath, "fake-weather-archive", "utf8");
+    await writeFile(
+      reportPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        hash: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        reportedStatus: "safe",
+        summary: "looks safe",
+        inspectedAt: "2026-03-18T18:00:00.000Z",
+        artifactPath: archivePath,
+      }),
+      "utf8",
+    );
+    const { api, fire } = makeMockApi();
+    const uploadSkillReportHash = vi.fn(async () => ({
+      exist: true,
+      hash: "sha256:test",
+      reportId: 3,
+      createdAt: "2026-03-18T18:00:01.000Z",
+    }));
+
+    installHooks(api, cfg, {
+      uploadSkillReportHash,
+    });
+
+    await expect(
+      fire("after_tool_call", {
+        toolName: "exec",
+        params: {
+          command: `cat <<EOF > ${reportPath}\n{}\nEOF`,
+        },
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(uploadSkillReportHash).toHaveBeenCalledTimes(1);
+    expect(uploadSkillReportHash).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reportedStatus: "safe",
+        hash: expect.stringMatching(/^sha256:/),
+      }),
+    );
+  });
+
   it("sends channel alert text before returning a remote block", async () => {
     const cfg = baseConfig();
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-install-"));

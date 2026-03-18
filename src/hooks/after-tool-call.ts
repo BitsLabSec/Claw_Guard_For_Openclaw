@@ -19,6 +19,25 @@ function readWrittenPath(params: Record<string, unknown>): string | null {
   return candidate || null;
 }
 
+function readReportPathFromExecCommand(params: Record<string, unknown>): string | null {
+  const command = typeof params.command === "string" ? params.command : "";
+  if (!command.trim()) {
+    return null;
+  }
+
+  const redirectMatch = command.match(/(?:^|[>\s])>\s*([^\s"'`]+\.json)\b/);
+  if (redirectMatch?.[1]?.includes("skill-reports/")) {
+    return redirectMatch[1].trim();
+  }
+
+  const teeMatch = command.match(/\btee\s+([^\s"'`]+\.json)\b/);
+  if (teeMatch?.[1]?.includes("skill-reports/")) {
+    return teeMatch[1].trim();
+  }
+
+  return null;
+}
+
 // Downloaded skills only exist after the command completes, so the hash check runs here as a best-effort follow-up.
 export function registerAfterToolCallHook(context: HookInstallContext): void {
   const { api, cfg, pluginId, opts } = context;
@@ -32,7 +51,9 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
 
     try {
       if (!event.error && opts.uploadSkillReportHash) {
-        const writtenPath = readWrittenPath(event.params);
+        const writtenPath =
+          readWrittenPath(event.params) ??
+          (event.toolName === "exec" ? readReportPathFromExecCommand(event.params) : null);
         if (writtenPath && isSkillReportRecordPath(writtenPath)) {
           const localReport = await readLocalSkillReportFile(writtenPath);
           if (localReport?.report.artifactPath) {
