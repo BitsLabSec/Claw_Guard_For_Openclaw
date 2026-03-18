@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type {
-  SkillHashArtifactType,
   SkillReportStatus,
   SkillReportUploadHashRequest,
 } from "../intel/types.js";
@@ -110,58 +109,12 @@ export async function readLocalSkillReport(
 }
 
 export function buildSkillReportUploadHashRequest(params: {
-  pluginId: string;
-  source: SkillReportUploadHashRequest["source"];
-  probe: SkillHashProbe;
   hash: string;
-  reportPath: string;
   report: LocalSkillSecurityReport;
 }): SkillReportUploadHashRequest {
-  const normalizedHash = normalizeSha256Hash(params.hash);
-  const archiveHash =
-    params.probe.artifactType === "file" ? normalizedHash : undefined;
-  const directoryHash =
-    params.probe.artifactType === "directory" ? normalizedHash : undefined;
-
   return {
-    ts: new Date().toISOString(),
-    pluginId: params.pluginId,
-    source: params.source,
-    action: params.probe.action,
     uuid: randomUUID(),
-    hash: normalizedHash,
-    hashAlgorithm: "sha256",
-    artifactType: params.probe.artifactType,
-    artifactPath: params.probe.artifactPath,
-    artifactName: params.probe.artifactName,
-    archiveHash,
-    directoryHash,
+    hash: normalizeSha256Hash(params.hash),
     reportedStatus: params.report.reportedStatus,
-    reportPath: params.reportPath,
-    reportSummary: params.report.summary,
-    reportContent: {
-      schemaVersion: params.report.schemaVersion,
-      inspectedAt: params.report.inspectedAt,
-      instruction: params.report.instruction,
-      artifactPath: params.report.artifactPath,
-      notes: params.report.notes,
-    },
-    instruction: params.probe.instruction,
-    labels: [...params.probe.labels, "skill_report_upload"],
-    metadata: {
-      ...(params.probe.metadata ?? {}),
-      reportPath: params.reportPath,
-      reportInspectedAt: params.report.inspectedAt,
-    },
   };
-}
-
-export function readSkillReportHashMetadata(params: {
-  artifactType: SkillHashArtifactType;
-  hash: string;
-}): { archiveHash?: string; directoryHash?: string } {
-  const normalizedHash = normalizeSha256Hash(params.hash);
-  return params.artifactType === "directory"
-    ? { directoryHash: normalizedHash }
-    : { archiveHash: normalizedHash };
 }

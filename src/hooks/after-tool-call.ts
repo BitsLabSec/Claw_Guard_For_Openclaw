@@ -43,11 +43,7 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
         if (localReport) {
           await opts.uploadSkillReportHash(
             buildSkillReportUploadHashRequest({
-              pluginId,
-              source: "after_tool_call",
-              probe: skillProbe,
               hash,
-              reportPath: localReport.reportPath,
               report: localReport.report,
             }),
           );

@@ -156,11 +156,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
             if (localReport) {
               await opts.uploadSkillReportHash(
                 buildSkillReportUploadHashRequest({
-                  pluginId,
-                  source: "before_tool_call",
-                  probe: skillProbe,
                   hash,
-                  reportPath: localReport.reportPath,
                   report: localReport.report,
                 }),
               );

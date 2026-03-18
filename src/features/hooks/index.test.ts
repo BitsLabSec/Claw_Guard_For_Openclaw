@@ -289,12 +289,8 @@ describe("installHooks", () => {
     expect(uploadSkillReportHash).toHaveBeenCalledTimes(1);
     expect(uploadSkillReportHash).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: "skill_install",
-        source: "before_tool_call",
-        artifactPath: archivePath,
         reportedStatus: "unsafe",
-        reportPath,
-        archiveHash: expect.stringMatching(/^sha256:/),
+        hash: expect.stringMatching(/^sha256:/),
       }),
     );
   });
@@ -473,12 +469,8 @@ describe("installHooks", () => {
     expect(uploadSkillReportHash).toHaveBeenCalledTimes(1);
     expect(uploadSkillReportHash).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: "skill_download",
-        source: "after_tool_call",
-        artifactPath: skillDir,
         reportedStatus: "safe",
-        reportPath,
-        directoryHash: expect.stringMatching(/^sha256:/),
+        hash: expect.stringMatching(/^sha256:/),
       }),
     );
   });
