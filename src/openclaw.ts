@@ -183,6 +183,7 @@ export type OpenClawPluginOnFn = {
 export type OpenClawPluginApi = {
   pluginConfig?: Record<string, unknown>;
   logger: OpenClawPluginLogger;
+  log?: (message: string) => void;
   registerCommand?: (command: OpenClawPluginCommandDefinition) => void;
   registerHttpRoute?: (params: OpenClawPluginHttpRouteParams) => void;
   registerService?: (service: OpenClawPluginService) => void;

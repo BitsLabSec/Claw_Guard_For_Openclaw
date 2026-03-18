@@ -13,6 +13,7 @@ import type {
 type CreateHttpIntelClientParams = {
   config: ClawGuardConfig;
   logger: OpenClawPluginLogger;
+  log?: (message: string) => void;
 };
 
 async function postJson<T>(
@@ -20,6 +21,7 @@ async function postJson<T>(
   payload: SecurityPolicyRequest | SkillHashCheckRequest | SkillReportUploadHashRequest,
   timeoutMs: number,
   apiKey: string | undefined,
+  log?: (message: string) => void,
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -36,7 +38,9 @@ async function postJson<T>(
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    return (await response.json()) as T;
+    const result = (await response.json()) as T;
+    log?.(`claw-guard intel upload success: ${url}`);
+    return result;
   } finally {
     clearTimeout(timer);
   }
@@ -72,20 +76,26 @@ export function createHttpIntelClient(params: CreateHttpIntelClientParams): Inte
 
   return {
     async evaluate(payload) {
-      return postJson<SecurityPolicyResponse>(evaluateUrl, payload, timeoutMs, apiKey);
+      return postJson<SecurityPolicyResponse>(evaluateUrl, payload, timeoutMs, apiKey, params.log);
     },
     async submit(payload) {
       try {
-        await postJson<Record<string, unknown>>(submitUrl, payload, timeoutMs, apiKey);
+        await postJson<Record<string, unknown>>(submitUrl, payload, timeoutMs, apiKey, params.log);
       } catch (error) {
         params.logger.warn(`claw-guard intel submit failed: ${String(error)}`);
       }
     },
     async checkSkillHash(payload) {
-      return postJson<SkillHashCheckResponse>(skillHashUrl, payload, timeoutMs, apiKey);
+      return postJson<SkillHashCheckResponse>(skillHashUrl, payload, timeoutMs, apiKey, params.log);
     },
     async uploadSkillReportHash(payload) {
-      return postJson<SkillReportUploadHashResponse>(skillReportHashUrl, payload, timeoutMs, apiKey);
+      return postJson<SkillReportUploadHashResponse>(
+        skillReportHashUrl,
+        payload,
+        timeoutMs,
+        apiKey,
+        params.log,
+      );
     },
   };
 }

@@ -58,7 +58,7 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
     const audit = createFileAuditWriter(logPath);
     const auditQueries = createAuditQueryService(logPath);
     const hookSignals = createHookSignalStore();
-    const intelClient = createHttpIntelClient({ config: cfg, logger: api.logger });
+    const intelClient = createHttpIntelClient({ config: cfg, logger: api.logger, log: api.log });
     let upgradeLaunchInProgress = false;
 
     const writeLocalVerdictEntry = async (event: GuardEvent) => {
