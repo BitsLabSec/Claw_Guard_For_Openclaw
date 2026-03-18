@@ -1,8 +1,22 @@
 import { buildRemoteDecision } from "./decision-log.js";
 import { maybeSendHookWarning, type HookInstallContext } from "./shared.js";
 import { buildPayload } from "./shared.js";
-import { buildSkillHashRequest, computeSkillArtifactHash, detectSkillHashProbeAfterToolCall } from "./skill-hash.js";
-import { buildSkillReportUploadHashRequest, readLocalSkillReport } from "./skill-report.js";
+import {
+  buildSkillHashRequest,
+  computeSkillArtifactHash,
+  computeSkillArtifactHashFromPath,
+  detectSkillHashProbeAfterToolCall,
+} from "./skill-hash.js";
+import {
+  buildSkillReportUploadHashRequest,
+  isSkillReportRecordPath,
+  readLocalSkillReportFile,
+} from "./skill-report.js";
+
+function readWrittenPath(params: Record<string, unknown>): string | null {
+  const candidate = typeof params.path === "string" ? params.path.trim() : "";
+  return candidate || null;
+}
 
 // Downloaded skills only exist after the command completes, so the hash check runs here as a best-effort follow-up.
 export function registerAfterToolCallHook(context: HookInstallContext): void {
@@ -16,6 +30,30 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
     }
 
     try {
+      if (!event.error && opts.uploadSkillReportHash) {
+        const writtenPath = readWrittenPath(event.params);
+        if (writtenPath && isSkillReportRecordPath(writtenPath)) {
+          const localReport = await readLocalSkillReportFile(writtenPath);
+          if (localReport?.report.artifactPath) {
+            const { hash } = await computeSkillArtifactHashFromPath(localReport.report.artifactPath);
+            await opts.uploadSkillReportHash(
+              buildSkillReportUploadHashRequest({
+                report: {
+                  ...localReport.report,
+                  hash,
+                },
+              }),
+            );
+            opts.onSignal?.({
+              hook: "after_tool_call",
+              status: "uploaded",
+              detail: `${event.toolName}: ${writtenPath}`,
+            });
+            return;
+          }
+        }
+      }
+
       const skillProbe = await detectSkillHashProbeAfterToolCall(event);
       if (!skillProbe) {
         return;
@@ -32,23 +70,6 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
             }),
           )
         : null;
-
-      if (opts.uploadSkillReportHash) {
-        const localReport = await readLocalSkillReport({
-          resolveSkillReportPath: opts.resolveSkillReportPath,
-          sessionKey: ctx.sessionKey,
-          instruction: skillProbe.instruction,
-          artifactPath: skillProbe.artifactPath,
-        });
-        if (localReport) {
-          await opts.uploadSkillReportHash(
-            buildSkillReportUploadHashRequest({
-              hash,
-              report: localReport.report,
-            }),
-          );
-        }
-      }
 
       if (!verdict) {
         return;

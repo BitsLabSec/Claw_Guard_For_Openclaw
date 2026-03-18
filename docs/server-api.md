@@ -287,7 +287,6 @@ Success:
 
 Plugin-side handling:
 
-- `before_prompt_build` injects a mandatory review contract and a per-session local JSON report path
-- the agent writes the review JSON before running `openclaw skills install ...` or `clawhub install ...`
-- `before_tool_call` uploads archive installs when a local review JSON exists
-- `after_tool_call` uploads download-style installs after the installed directory hash is available
+- `before_prompt_build` injects a mandatory review contract and the local `skill-reports/` directory path
+- the agent must compute the skill hash first and then write one JSON record file per skill, named by the hash hex
+- `after_tool_call` uploads as soon as a `skill-reports/*.json` file is written successfully

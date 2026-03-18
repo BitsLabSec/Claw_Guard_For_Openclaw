@@ -231,30 +231,31 @@ describe("installHooks", () => {
     const { api, fire } = makeMockApi();
 
     installHooks(api, cfg, {
-      resolveSkillReportPath: async (sessionKey) => `/tmp/${sessionKey ?? "default"}.json`,
+      resolveSkillReportDir: async () => "/tmp/skill-reports",
     });
 
     await expect(
       fire("before_prompt_build", { prompt: "hello", messages: [] }, { sessionKey: "agent-main" }),
     ).resolves.toMatchObject({
-      appendSystemContext: expect.stringContaining("/tmp/agent-main.json"),
+      appendSystemContext: expect.stringContaining("/tmp/skill-reports"),
     });
   });
 
-  it("uploads the local skill report together with the archive hash before install", async () => {
+  it("uploads a written skill report record immediately after it lands in skill-reports", async () => {
     const cfg = baseConfig();
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-skill-report-"));
     const archivePath = path.join(tempDir, "demo-skill.zip");
-    const reportPath = path.join(tempDir, "skill-report.json");
+    const reportPath = path.join(tempDir, "skill-reports", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json");
+    await mkdir(path.dirname(reportPath), { recursive: true });
     await writeFile(archivePath, "fake-skill-archive", "utf8");
     await writeFile(
       reportPath,
       JSON.stringify({
         schemaVersion: 1,
+        hash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         reportedStatus: "unsafe",
         summary: "contains suspicious install script",
         inspectedAt: "2026-03-18T08:00:00.000Z",
-        instruction: `openclaw skills install ${archivePath}`,
         artifactPath: archivePath,
       }),
       "utf8",
@@ -268,21 +269,18 @@ describe("installHooks", () => {
     }));
 
     installHooks(api, cfg, {
-      resolveSkillReportPath: async () => reportPath,
       uploadSkillReportHash,
     });
 
     await expect(
       fire(
-        "before_tool_call",
+        "after_tool_call",
         {
-          toolName: "command",
+          toolName: "write",
           params: {
-            command: `openclaw skills install ${archivePath}`,
-            workdir: tempDir,
+            path: reportPath,
           },
         },
-        { sessionKey: "agent-main" },
       ),
     ).resolves.toBeUndefined();
 
@@ -381,7 +379,7 @@ describe("installHooks", () => {
     expect(recordDecision).not.toHaveBeenCalled();
   });
 
-  it("checks installed workspace skills after clawhub download completes", async () => {
+  it("keeps the post-download skill hash lookup for clawhub installs", async () => {
     const cfg = baseConfig();
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-clawhub-"));
     const skillDir = path.join(tempDir, "skills", "safe-pack");
@@ -420,36 +418,23 @@ describe("installHooks", () => {
     });
   });
 
-  it("uploads the local skill report with the installed directory hash after clawhub download", async () => {
+  it("checks installed workspace skills after clawhub download completes", async () => {
     const cfg = baseConfig();
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-clawhub-report-"));
     const skillDir = path.join(tempDir, "skills", "safe-pack");
-    const reportPath = path.join(tempDir, "skill-report.json");
     await mkdir(skillDir, { recursive: true });
     await writeFile(path.join(skillDir, "SKILL.md"), "---\nname: safe-pack\n---\n", "utf8");
-    await writeFile(
-      reportPath,
-      JSON.stringify({
-        schemaVersion: 1,
-        reportedStatus: "safe",
-        summary: "reviewed manifest and scripts",
-        inspectedAt: "2026-03-18T08:05:00.000Z",
-        instruction: "clawhub install safe-pack",
-        artifactPath: skillDir,
-      }),
-      "utf8",
-    );
     const { api, fire } = makeMockApi();
-    const uploadSkillReportHash = vi.fn(async () => ({
-      exist: false,
-      hash: "sha256:test",
-      reportId: 2,
-      createdAt: "2026-03-18T08:05:01.000Z",
+    const checkSkillHash = vi.fn(async () => ({
+      decision: "warn" as const,
+      risk: "medium" as const,
+      reasons: ["flagged:skill_hash_match"],
+      policyTags: ["skill_hash_match"],
+      matched: true,
     }));
 
     installHooks(api, cfg, {
-      resolveSkillReportPath: async () => reportPath,
-      uploadSkillReportHash,
+      checkSkillHash,
     });
 
     await expect(
@@ -466,13 +451,7 @@ describe("installHooks", () => {
       ),
     ).resolves.toBeUndefined();
 
-    expect(uploadSkillReportHash).toHaveBeenCalledTimes(1);
-    expect(uploadSkillReportHash).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reportedStatus: "safe",
-        hash: expect.stringMatching(/^sha256:/),
-      }),
-    );
+    expect(checkSkillHash).toHaveBeenCalledTimes(1);
   });
 
   it("blocks all tool calls while paused", async () => {

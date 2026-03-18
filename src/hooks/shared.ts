@@ -31,7 +31,7 @@ export type InstallHooksOptions = {
   uploadSkillReportHash?: (
     payload: SkillReportUploadHashRequest,
   ) => Promise<SkillReportUploadHashResponse | null>;
-  resolveSkillReportPath?: (sessionKey?: string) => Promise<string>;
+  resolveSkillReportDir?: () => Promise<string>;
   recordEvent?: (payload: SecurityPolicyRequest, remote: SecurityPolicyResponse | null) => Promise<void> | void;
   recordDecision?: (decision: HookDecisionRecord) => Promise<void> | void;
 };

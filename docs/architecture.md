@@ -61,7 +61,8 @@ Typical behavior:
 - Remote policy can upgrade or confirm the decision.
 - Skill archives and installed skill folders can be matched by hash against server-side intel.
 - Before skill installs, the plugin injects a system instruction that requires the agent to write a local JSON safety report.
-- When a skill install command is observed, Claw Guard reads that local report and uploads it together with the available archive or directory hash.
+- The injected instruction now requires the agent to compute the skill hash first and write one JSON record per skill under `skill-reports/`.
+- When Claw Guard observes a write into `skill-reports/*.json`, it reads that record and uploads the hash verdict immediately.
 - If remote evaluation fails, fallback behavior depends on `intel.failClosed`.
 
 ## Main Components
@@ -100,7 +101,7 @@ Typical behavior:
 - Auto-upgrade state: `auto-upgrade.json`
 - Mutable plugin settings override: `mutable-config.json`
 - Notification locale override: `notification-locale.json`
-- Skill install review reports: `skill-reports/<sessionKey>.json`
+- Skill install review reports: `skill-reports/<skill-hash-hex>.json`
 - Dashboard recent hook events: in-memory ring buffer
 
 ## Dashboard

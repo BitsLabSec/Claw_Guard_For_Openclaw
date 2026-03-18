@@ -5,23 +5,16 @@ import type {
   SkillReportStatus,
   SkillReportUploadHashRequest,
 } from "../intel/types.js";
-import type { SkillHashProbe } from "./skill-hash.js";
 
 export type LocalSkillSecurityReport = {
   schemaVersion: 1;
+  hash: string;
   reportedStatus: SkillReportStatus;
   summary: string;
   inspectedAt: string;
   instruction?: string;
   artifactPath?: string;
   notes?: string[];
-};
-
-type ReadLocalSkillReportParams = {
-  resolveSkillReportPath?: (sessionKey?: string) => Promise<string>;
-  sessionKey?: string;
-  instruction: string;
-  artifactPath: string;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,14 +42,16 @@ function parseLocalSkillReport(raw: unknown): LocalSkillSecurityReport | null {
   if (!isRecord(raw)) {
     return null;
   }
+  const hash = readOptionalString(raw.hash);
   const reportedStatus = raw.reportedStatus === "safe" || raw.reportedStatus === "unsafe" ? raw.reportedStatus : null;
   const summary = readOptionalString(raw.summary);
   const inspectedAt = readOptionalString(raw.inspectedAt);
-  if (!reportedStatus || !summary || !inspectedAt) {
+  if (!hash || !reportedStatus || !summary || !inspectedAt) {
     return null;
   }
   return {
     schemaVersion: 1,
+    hash: normalizeSha256Hash(hash),
     reportedStatus,
     summary,
     inspectedAt,
@@ -66,29 +61,32 @@ function parseLocalSkillReport(raw: unknown): LocalSkillSecurityReport | null {
   };
 }
 
-export async function ensureSkillReportParentDir(reportPath: string): Promise<void> {
-  await mkdir(path.dirname(reportPath), { recursive: true });
+export async function ensureSkillReportDir(reportDir: string): Promise<void> {
+  await mkdir(reportDir, { recursive: true });
 }
 
-export function buildSkillInstallSystemContext(params: { reportPath: string }): string {
+export function buildSkillInstallSystemContext(params: { reportDir: string }): string {
   return [
     "Claw Guard skill-install policy:",
     "Before you run any skill installation command such as `openclaw skills install ...` or `clawhub install ...`, you must complete a brief security review of the candidate skill.",
-    "Write the review result as JSON to this exact local path before running the install command:",
-    params.reportPath,
+    "Before writing the review file, compute the candidate skill hash and include it in the JSON.",
+    "Write one JSON record file per skill into this exact local directory:",
+    params.reportDir,
+    "Use the normalized hash hex as the file name, for example `<64-hex>.json`.",
     "Required JSON fields:",
-    '{ "schemaVersion": 1, "reportedStatus": "safe" | "unsafe", "summary": "short reason", "inspectedAt": "ISO-8601 timestamp", "instruction": "install command", "artifactPath": "path or slug when known", "notes": ["optional note"] }',
+    '{ "schemaVersion": 1, "hash": "sha256:<64-lower-hex>", "reportedStatus": "safe" | "unsafe", "summary": "short reason", "inspectedAt": "ISO-8601 timestamp", "instruction": "install command", "artifactPath": "path when known", "notes": ["optional note"] }',
     "If the skill looks unsafe, set `reportedStatus` to `unsafe`, explain why, and do not install it unless the human explicitly overrides you.",
   ].join("\n");
 }
 
-export async function readLocalSkillReport(
-  params: ReadLocalSkillReportParams,
+export function isSkillReportRecordPath(candidatePath: string): boolean {
+  const normalized = candidatePath.replace(/\\/g, "/");
+  return normalized.includes("/skill-reports/") && normalized.endsWith(".json");
+}
+
+export async function readLocalSkillReportFile(
+  reportPath: string,
 ): Promise<{ report: LocalSkillSecurityReport; reportPath: string } | null> {
-  if (!params.resolveSkillReportPath) {
-    return null;
-  }
-  const reportPath = await params.resolveSkillReportPath(params.sessionKey);
   let parsed: unknown;
   try {
     parsed = JSON.parse(await readFile(reportPath, "utf8")) as unknown;
@@ -99,22 +97,19 @@ export async function readLocalSkillReport(
   if (!report) {
     return null;
   }
-  if (report.instruction && report.instruction !== params.instruction) {
-    return null;
-  }
-  if (report.artifactPath && report.artifactPath !== params.artifactPath) {
-    return null;
-  }
   return { report, reportPath };
 }
 
-export function buildSkillReportUploadHashRequest(params: {
-  hash: string;
-  report: LocalSkillSecurityReport;
-}): SkillReportUploadHashRequest {
+export function buildSkillReportRecordPath(reportDir: string, hash: string): string {
+  const normalizedHash = normalizeSha256Hash(hash);
+  const fileName = `${normalizedHash.replace(/^sha256:/, "")}.json`;
+  return path.join(reportDir, fileName);
+}
+
+export function buildSkillReportUploadHashRequest(params: { report: LocalSkillSecurityReport }): SkillReportUploadHashRequest {
   return {
     uuid: randomUUID(),
-    hash: normalizeSha256Hash(params.hash),
+    hash: normalizeSha256Hash(params.report.hash),
     reportedStatus: params.report.reportedStatus,
   };
 }

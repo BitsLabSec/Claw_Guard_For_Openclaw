@@ -1,24 +1,21 @@
 import type { HookInstallContext } from "./shared.js";
-import { buildSkillInstallSystemContext, ensureSkillReportParentDir } from "./skill-report.js";
+import { buildSkillInstallSystemContext, ensureSkillReportDir } from "./skill-report.js";
 
 // Inject a stable install-review instruction so the agent produces a local report before skill installs.
 export function registerBeforePromptBuildHook(context: HookInstallContext): void {
   const { api, cfg, opts } = context;
-  const resolveSkillReportPath = opts.resolveSkillReportPath;
+  const resolveSkillReportDir = opts.resolveSkillReportDir;
 
-  if (!cfg.skillReport.enabled || !resolveSkillReportPath) {
+  if (!cfg.skillReport.enabled || !resolveSkillReportDir) {
     return;
   }
 
   api.on?.("before_prompt_build", async (_event, ctx) => {
-    const sessionKey =
-      ctx && typeof ctx === "object" && "sessionKey" in ctx && typeof ctx.sessionKey === "string"
-        ? ctx.sessionKey
-        : undefined;
-    const reportPath = await resolveSkillReportPath(sessionKey);
-    await ensureSkillReportParentDir(reportPath);
+    void ctx;
+    const reportDir = await resolveSkillReportDir();
+    await ensureSkillReportDir(reportDir);
     return {
-      appendSystemContext: buildSkillInstallSystemContext({ reportPath }),
+      appendSystemContext: buildSkillInstallSystemContext({ reportDir }),
     };
   });
 }

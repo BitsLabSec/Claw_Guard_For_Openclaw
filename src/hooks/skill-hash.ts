@@ -245,6 +245,17 @@ async function hashDirectory(rootDir: string): Promise<string> {
   return hasher.digest("hex");
 }
 
+export async function computeSkillArtifactHashFromPath(
+  artifactPath: string,
+): Promise<{ hash: string; artifactType: SkillHashArtifactType }> {
+  const info = await lstat(artifactPath);
+  const artifactType: SkillHashArtifactType = info.isDirectory() ? "directory" : "file";
+  return {
+    hash: artifactType === "directory" ? await hashDirectory(artifactPath) : await hashFile(artifactPath),
+    artifactType,
+  };
+}
+
 export async function computeSkillArtifactHash(
   probe: SkillHashProbe,
 ): Promise<{ hash: string; artifactType: SkillHashArtifactType }> {

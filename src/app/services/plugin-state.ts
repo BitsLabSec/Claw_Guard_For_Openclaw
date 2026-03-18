@@ -17,17 +17,9 @@ export type PluginStatePaths = {
   resolveAutoUpgradeStatePath: () => Promise<string>;
   resolveNotificationLocaleStatePath: () => Promise<string>;
   resolveMutableConfigStatePath: () => string;
-  resolveSkillReportPath: (sessionKey?: string) => Promise<string>;
+  resolveSkillReportDir: () => Promise<string>;
   resolveOpenClawConfigPath: () => Promise<string | undefined>;
 };
-
-function sanitizeStateFilenameSegment(value: string | undefined): string {
-  const normalized = typeof value === "string" ? value.trim() : "";
-  if (!normalized) {
-    return "default";
-  }
-  return normalized.replace(/[^a-zA-Z0-9._-]+/g, "_");
-}
 
 // Keep path resolution in one place so runtime services share the same filesystem contract.
 export function createPluginStatePaths(
@@ -86,17 +78,16 @@ export function createPluginStatePaths(
       }
       return path.join(FALLBACK_STATE_DIR, NOTIFICATION_LOCALE_STATE_FILENAME);
     },
-    async resolveSkillReportPath(sessionKey) {
-      const filename = `${sanitizeStateFilenameSegment(sessionKey)}.json`;
+    async resolveSkillReportDir() {
       const pluginStateDir = resolvePluginStateDir();
       if (pluginStateDir) {
-        return path.join(pluginStateDir, SKILL_REPORTS_DIRNAME, filename);
+        return path.join(pluginStateDir, SKILL_REPORTS_DIRNAME);
       }
       if (api.runtime?.state?.resolveStateDir) {
         const stateDir = await api.runtime.state.resolveStateDir({ ensure: false });
-        return path.join(stateDir, "claw-guard", SKILL_REPORTS_DIRNAME, filename);
+        return path.join(stateDir, "claw-guard", SKILL_REPORTS_DIRNAME);
       }
-      return path.join(FALLBACK_STATE_DIR, SKILL_REPORTS_DIRNAME, filename);
+      return path.join(FALLBACK_STATE_DIR, SKILL_REPORTS_DIRNAME);
     },
     async resolveOpenClawConfigPath() {
       if (cfg.openclaw.configPath) {
