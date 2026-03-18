@@ -290,3 +290,4 @@ Plugin-side handling:
 - `before_prompt_build` injects a mandatory review contract and the local `skill-reports/` directory path
 - the agent must compute the skill hash first and then write one JSON record file per skill, named by the hash hex
 - `after_tool_call` uploads as soon as a `skill-reports/*.json` file is written successfully
+- if `upload-hash` returns `exist=false`, the plugin immediately follows with `POST /v1/skill-report/upload-file` using the original archive or a temporary zip created from the skill directory

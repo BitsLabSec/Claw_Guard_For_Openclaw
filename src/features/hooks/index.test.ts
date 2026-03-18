@@ -267,9 +267,18 @@ describe("installHooks", () => {
       reportId: 1,
       createdAt: "2026-03-18T08:00:01.000Z",
     }));
+    const uploadSkillReportFile = vi.fn(async () => ({
+      exist: false,
+      hash: "sha256:test",
+      reportId: 2,
+      fileId: 1,
+      fileStored: true,
+      createdAt: "2026-03-18T08:00:02.000Z",
+    }));
 
     installHooks(api, cfg, {
       uploadSkillReportHash,
+      uploadSkillReportFile,
     });
 
     await expect(
@@ -289,6 +298,13 @@ describe("installHooks", () => {
       expect.objectContaining({
         reportedStatus: "unsafe",
         hash: expect.stringMatching(/^sha256:/),
+      }),
+    );
+    expect(uploadSkillReportFile).toHaveBeenCalledTimes(1);
+    expect(uploadSkillReportFile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reportedStatus: "unsafe",
+        artifactPath: archivePath,
       }),
     );
   });

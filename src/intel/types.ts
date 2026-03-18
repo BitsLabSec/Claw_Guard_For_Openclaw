@@ -69,6 +69,22 @@ export type SkillReportUploadHashResponse = {
   createdAt: string;
 };
 
+export type SkillReportUploadFileRequest = {
+  uuid: string;
+  reportedStatus: SkillReportStatus;
+  artifactPath: string;
+  artifactName?: string;
+};
+
+export type SkillReportUploadFileResponse = {
+  exist: boolean;
+  hash: string;
+  reportId: number;
+  fileId?: number;
+  fileStored?: boolean;
+  createdAt: string;
+};
+
 export type IntelClient = {
   evaluate: (payload: SecurityPolicyRequest) => Promise<SecurityPolicyResponse | null>;
   submit: (payload: SecurityPolicyRequest) => Promise<void>;
@@ -76,4 +92,7 @@ export type IntelClient = {
   uploadSkillReportHash: (
     payload: SkillReportUploadHashRequest,
   ) => Promise<SkillReportUploadHashResponse | null>;
+  uploadSkillReportFile: (
+    payload: SkillReportUploadFileRequest,
+  ) => Promise<SkillReportUploadFileResponse | null>;
 };

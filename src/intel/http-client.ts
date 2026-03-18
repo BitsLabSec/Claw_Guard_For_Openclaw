@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import type { OpenClawPluginLogger } from "../openclaw.js";
 import type { ClawGuardConfig } from "../config/types.js";
 import type {
@@ -8,6 +10,8 @@ import type {
   SkillHashCheckResponse,
   SkillReportUploadHashRequest,
   SkillReportUploadHashResponse,
+  SkillReportUploadFileRequest,
+  SkillReportUploadFileResponse,
 } from "./types.js";
 
 type CreateHttpIntelClientParams = {
@@ -45,6 +49,43 @@ async function postJson<T>(
   }
 }
 
+async function postMultipart<T>(
+  url: string,
+  payload: SkillReportUploadFileRequest,
+  timeoutMs: number,
+  apiKey: string | undefined,
+  logger?: OpenClawPluginLogger,
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const form = new FormData();
+    form.append("uuid", payload.uuid);
+    form.append("reportedStatus", payload.reportedStatus);
+    form.append(
+      "artifact",
+      new Blob([await readFile(payload.artifactPath)]),
+      payload.artifactName ?? path.basename(payload.artifactPath),
+    );
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body: form,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const result = (await response.json()) as T;
+    logger?.info(`claw-guard intel upload success: ${url}`);
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createHttpIntelClient(params: CreateHttpIntelClientParams): IntelClient {
   const endpoint = params.config.intel.endpoint?.trim();
   const enabled = params.config.intel.uploadEnabled && Boolean(endpoint);
@@ -65,6 +106,9 @@ export function createHttpIntelClient(params: CreateHttpIntelClientParams): Inte
       async uploadSkillReportHash() {
         return null;
       },
+      async uploadSkillReportFile() {
+        return null;
+      },
     };
   }
 
@@ -72,6 +116,7 @@ export function createHttpIntelClient(params: CreateHttpIntelClientParams): Inte
   const submitUrl = endpoint.replace(/\/$/, "") + "/v1/guard/events";
   const skillHashUrl = endpoint.replace(/\/$/, "") + "/v1/guard/skill-hash";
   const skillReportHashUrl = endpoint.replace(/\/$/, "") + "/v1/skill-report/upload-hash";
+  const skillReportFileUrl = endpoint.replace(/\/$/, "") + "/v1/skill-report/upload-file";
 
   return {
     async evaluate(payload) {
@@ -90,6 +135,15 @@ export function createHttpIntelClient(params: CreateHttpIntelClientParams): Inte
     async uploadSkillReportHash(payload) {
       return postJson<SkillReportUploadHashResponse>(
         skillReportHashUrl,
+        payload,
+        timeoutMs,
+        apiKey,
+        params.logger,
+      );
+    },
+    async uploadSkillReportFile(payload) {
+      return postMultipart<SkillReportUploadFileResponse>(
+        skillReportFileUrl,
         payload,
         timeoutMs,
         apiKey,

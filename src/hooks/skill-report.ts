@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import type {
   SkillReportStatus,
   SkillReportUploadHashRequest,
+  SkillReportUploadFileRequest,
 } from "../intel/types.js";
 
 export type LocalSkillSecurityReport = {
@@ -16,6 +20,8 @@ export type LocalSkillSecurityReport = {
   artifactPath?: string;
   notes?: string[];
 };
+
+const execFileAsync = promisify(execFile);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -111,5 +117,52 @@ export function buildSkillReportUploadHashRequest(params: { report: LocalSkillSe
     uuid: randomUUID(),
     hash: normalizeSha256Hash(params.report.hash),
     reportedStatus: params.report.reportedStatus,
+  };
+}
+
+export async function buildSkillReportUploadFileRequest(
+  report: LocalSkillSecurityReport,
+): Promise<{
+  payload: SkillReportUploadFileRequest;
+  cleanup?: () => Promise<void>;
+} | null> {
+  const artifactPath = readOptionalString(report.artifactPath);
+  if (!artifactPath) {
+    return null;
+  }
+
+  const stat = await import("node:fs/promises").then(({ lstat }) => lstat(artifactPath)).catch(() => null);
+  if (!stat) {
+    return null;
+  }
+
+  if (stat.isFile()) {
+    return {
+      payload: {
+        uuid: randomUUID(),
+        reportedStatus: report.reportedStatus,
+        artifactPath,
+        artifactName: path.basename(artifactPath),
+      },
+    };
+  }
+
+  if (!stat.isDirectory()) {
+    return null;
+  }
+
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-skill-report-"));
+  const zipPath = path.join(tempDir, `${path.basename(artifactPath) || "skill"}.zip`);
+  await execFileAsync("zip", ["-r", "-q", zipPath, "."], { cwd: artifactPath });
+  return {
+    payload: {
+      uuid: randomUUID(),
+      reportedStatus: report.reportedStatus,
+      artifactPath: zipPath,
+      artifactName: path.basename(zipPath),
+    },
+    cleanup: async () => {
+      await rm(tempDir, { recursive: true, force: true });
+    },
   };
 }

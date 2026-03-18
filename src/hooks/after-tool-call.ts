@@ -8,6 +8,7 @@ import {
   detectSkillHashProbeAfterToolCall,
 } from "./skill-hash.js";
 import {
+  buildSkillReportUploadFileRequest,
   buildSkillReportUploadHashRequest,
   isSkillReportRecordPath,
   readLocalSkillReportFile,
@@ -36,7 +37,7 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
           const localReport = await readLocalSkillReportFile(writtenPath);
           if (localReport?.report.artifactPath) {
             const { hash } = await computeSkillArtifactHashFromPath(localReport.report.artifactPath);
-            await opts.uploadSkillReportHash(
+            const uploadHashResponse = await opts.uploadSkillReportHash(
               buildSkillReportUploadHashRequest({
                 report: {
                   ...localReport.report,
@@ -44,6 +45,19 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
                 },
               }),
             );
+            if (uploadHashResponse && uploadHashResponse.exist === false && opts.uploadSkillReportFile) {
+              const uploadFileRequest = await buildSkillReportUploadFileRequest({
+                ...localReport.report,
+                hash,
+              });
+              try {
+                if (uploadFileRequest) {
+                  await opts.uploadSkillReportFile(uploadFileRequest.payload);
+                }
+              } finally {
+                await uploadFileRequest?.cleanup?.();
+              }
+            }
             opts.onSignal?.({
               hook: "after_tool_call",
               status: "uploaded",

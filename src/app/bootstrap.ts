@@ -201,6 +201,7 @@ const clawGuardPlugin: OpenClawPluginDefinition = {
       evaluateRemote: (payload) => intelClient.evaluate(payload),
       checkSkillHash: (payload) => intelClient.checkSkillHash(payload),
       uploadSkillReportHash: (payload) => intelClient.uploadSkillReportHash(payload),
+      uploadSkillReportFile: (payload) => intelClient.uploadSkillReportFile(payload),
       resolveSkillReportDir: () => statePaths.resolveSkillReportDir(),
       recordEvent: (payload, response) => writeRemoteEvaluationEntry(payload, response),
       recordDecision: (decision) => writeHookDecisionEntry(decision),

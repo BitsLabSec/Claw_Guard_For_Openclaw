@@ -8,6 +8,8 @@ import type {
   SkillHashCheckResponse,
   SkillReportUploadHashRequest,
   SkillReportUploadHashResponse,
+  SkillReportUploadFileRequest,
+  SkillReportUploadFileResponse,
 } from "../intel/types.js";
 import type { HookDecisionRecord } from "./decision-log.js";
 import { sendChannelWarning } from "./channel-warning.js";
@@ -31,6 +33,9 @@ export type InstallHooksOptions = {
   uploadSkillReportHash?: (
     payload: SkillReportUploadHashRequest,
   ) => Promise<SkillReportUploadHashResponse | null>;
+  uploadSkillReportFile?: (
+    payload: SkillReportUploadFileRequest,
+  ) => Promise<SkillReportUploadFileResponse | null>;
   resolveSkillReportDir?: () => Promise<string>;
   recordEvent?: (payload: SecurityPolicyRequest, remote: SecurityPolicyResponse | null) => Promise<void> | void;
   recordDecision?: (decision: HookDecisionRecord) => Promise<void> | void;
