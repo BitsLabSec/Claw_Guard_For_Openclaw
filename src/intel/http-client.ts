@@ -13,7 +13,6 @@ import type {
 type CreateHttpIntelClientParams = {
   config: ClawGuardConfig;
   logger: OpenClawPluginLogger;
-  log?: (message: string) => void;
 };
 
 async function postJson<T>(
@@ -21,7 +20,7 @@ async function postJson<T>(
   payload: SecurityPolicyRequest | SkillHashCheckRequest | SkillReportUploadHashRequest,
   timeoutMs: number,
   apiKey: string | undefined,
-  log?: (message: string) => void,
+  logger?: OpenClawPluginLogger,
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -39,7 +38,7 @@ async function postJson<T>(
       throw new Error(`HTTP ${response.status}`);
     }
     const result = (await response.json()) as T;
-    log?.(`claw-guard intel upload success: ${url}`);
+    logger?.info(`claw-guard intel upload success: ${url}`);
     return result;
   } finally {
     clearTimeout(timer);
@@ -76,17 +75,17 @@ export function createHttpIntelClient(params: CreateHttpIntelClientParams): Inte
 
   return {
     async evaluate(payload) {
-      return postJson<SecurityPolicyResponse>(evaluateUrl, payload, timeoutMs, apiKey, params.log);
+      return postJson<SecurityPolicyResponse>(evaluateUrl, payload, timeoutMs, apiKey, params.logger);
     },
     async submit(payload) {
       try {
-        await postJson<Record<string, unknown>>(submitUrl, payload, timeoutMs, apiKey, params.log);
+        await postJson<Record<string, unknown>>(submitUrl, payload, timeoutMs, apiKey, params.logger);
       } catch (error) {
         params.logger.warn(`claw-guard intel submit failed: ${String(error)}`);
       }
     },
     async checkSkillHash(payload) {
-      return postJson<SkillHashCheckResponse>(skillHashUrl, payload, timeoutMs, apiKey, params.log);
+      return postJson<SkillHashCheckResponse>(skillHashUrl, payload, timeoutMs, apiKey, params.logger);
     },
     async uploadSkillReportHash(payload) {
       return postJson<SkillReportUploadHashResponse>(
@@ -94,7 +93,7 @@ export function createHttpIntelClient(params: CreateHttpIntelClientParams): Inte
         payload,
         timeoutMs,
         apiKey,
-        params.log,
+        params.logger,
       );
     },
   };
