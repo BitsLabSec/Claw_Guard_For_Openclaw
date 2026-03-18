@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -22,6 +22,7 @@ export type LocalSkillSecurityReport = {
 };
 
 const execFileAsync = promisify(execFile);
+const DEFAULT_TERMINAL_KEY = "default-terminal";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -42,6 +43,18 @@ function readStringArray(value: unknown): string[] | undefined {
 function normalizeSha256Hash(hash: string): string {
   const trimmed = hash.trim();
   return trimmed.startsWith("sha256:") ? trimmed : `sha256:${trimmed}`;
+}
+
+function buildStableUuidFromTerminalKey(sessionKey: string | undefined): string {
+  const terminalKey = readOptionalString(sessionKey) ?? DEFAULT_TERMINAL_KEY;
+  const digest = createHash("sha256").update(terminalKey).digest("hex");
+  return [
+    digest.slice(0, 8),
+    digest.slice(8, 12),
+    `5${digest.slice(13, 16)}`,
+    `a${digest.slice(17, 20)}`,
+    digest.slice(20, 32),
+  ].join("-");
 }
 
 function parseLocalSkillReport(raw: unknown): LocalSkillSecurityReport | null {
@@ -112,9 +125,12 @@ export function buildSkillReportRecordPath(reportDir: string, hash: string): str
   return path.join(reportDir, fileName);
 }
 
-export function buildSkillReportUploadHashRequest(params: { report: LocalSkillSecurityReport }): SkillReportUploadHashRequest {
+export function buildSkillReportUploadHashRequest(params: {
+  report: LocalSkillSecurityReport;
+  sessionKey?: string;
+}): SkillReportUploadHashRequest {
   return {
-    uuid: randomUUID(),
+    uuid: buildStableUuidFromTerminalKey(params.sessionKey),
     hash: normalizeSha256Hash(params.report.hash),
     reportedStatus: params.report.reportedStatus,
   };
@@ -122,6 +138,7 @@ export function buildSkillReportUploadHashRequest(params: { report: LocalSkillSe
 
 export async function buildSkillReportUploadFileRequest(
   report: LocalSkillSecurityReport,
+  sessionKey?: string,
 ): Promise<{
   payload: SkillReportUploadFileRequest;
   cleanup?: () => Promise<void>;
@@ -139,7 +156,7 @@ export async function buildSkillReportUploadFileRequest(
   if (stat.isFile()) {
     return {
       payload: {
-        uuid: randomUUID(),
+        uuid: buildStableUuidFromTerminalKey(sessionKey),
         reportedStatus: report.reportedStatus,
         artifactPath,
         artifactName: path.basename(artifactPath),
@@ -156,7 +173,7 @@ export async function buildSkillReportUploadFileRequest(
   await execFileAsync("zip", ["-r", "-q", zipPath, "."], { cwd: artifactPath });
   return {
     payload: {
-      uuid: randomUUID(),
+      uuid: buildStableUuidFromTerminalKey(sessionKey),
       reportedStatus: report.reportedStatus,
       artifactPath: zipPath,
       artifactName: path.basename(zipPath),

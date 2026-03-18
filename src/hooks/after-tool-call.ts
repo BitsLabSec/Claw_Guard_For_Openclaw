@@ -64,13 +64,14 @@ export function registerAfterToolCallHook(context: HookInstallContext): void {
                   ...localReport.report,
                   hash,
                 },
+                sessionKey: ctx.sessionKey,
               }),
             );
             if (uploadHashResponse && uploadHashResponse.exist === false && opts.uploadSkillReportFile) {
               const uploadFileRequest = await buildSkillReportUploadFileRequest({
                 ...localReport.report,
                 hash,
-              });
+              }, ctx.sessionKey);
               try {
                 if (uploadFileRequest) {
                   await opts.uploadSkillReportFile(uploadFileRequest.payload);

@@ -290,6 +290,7 @@ describe("installHooks", () => {
             path: reportPath,
           },
         },
+        { sessionKey: "terminal-a" },
       ),
     ).resolves.toBeUndefined();
 
@@ -307,6 +308,16 @@ describe("installHooks", () => {
         artifactPath: archivePath,
       }),
     );
+    const uploadHashCalls = uploadSkillReportHash.mock.calls as unknown[][];
+    const uploadFileCalls = uploadSkillReportFile.mock.calls as unknown[][];
+    const uploadHashPayload = uploadHashCalls[0]?.[0] as { uuid: string } | undefined;
+    const uploadFilePayload = uploadFileCalls[0]?.[0] as { uuid: string } | undefined;
+    expect(uploadHashPayload).toBeDefined();
+    expect(uploadFilePayload).toBeDefined();
+    if (!uploadHashPayload || !uploadFilePayload) {
+      throw new Error("missing upload payload");
+    }
+    expect(uploadHashPayload.uuid).toBe(uploadFilePayload.uuid);
   });
 
   it("uploads a skill report written through exec shell redirection", async () => {
@@ -350,7 +361,7 @@ describe("installHooks", () => {
         params: {
           command: `cat <<EOF > ${reportPath}\n{}\nEOF`,
         },
-      }),
+      }, { sessionKey: "terminal-b" }),
     ).resolves.toBeUndefined();
 
     expect(uploadSkillReportHash).toHaveBeenCalledTimes(1);
@@ -360,6 +371,97 @@ describe("installHooks", () => {
         hash: expect.stringMatching(/^sha256:/),
       }),
     );
+  });
+
+  it("reuses the same stable uuid for repeated skill report uploads in one terminal session", async () => {
+    const cfg = baseConfig();
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-skill-report-stable-"));
+    const archivePath = path.join(tempDir, "stable-skill.zip");
+    const reportDir = path.join(tempDir, "skill-reports");
+    const firstReportPath = path.join(
+      reportDir,
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json",
+    );
+    const secondReportPath = path.join(
+      reportDir,
+      "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.json",
+    );
+    await mkdir(reportDir, { recursive: true });
+    await writeFile(archivePath, "fake-stable-skill-archive", "utf8");
+    await writeFile(
+      firstReportPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        hash: "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        reportedStatus: "safe",
+        summary: "first report",
+        inspectedAt: "2026-03-18T19:00:00.000Z",
+        artifactPath: archivePath,
+      }),
+      "utf8",
+    );
+    await writeFile(
+      secondReportPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        hash: "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        reportedStatus: "unsafe",
+        summary: "second report",
+        inspectedAt: "2026-03-18T19:01:00.000Z",
+        artifactPath: archivePath,
+      }),
+      "utf8",
+    );
+    const { api, fire } = makeMockApi();
+    const uploadSkillReportHash = vi.fn(async () => ({
+      exist: true,
+      hash: "sha256:test",
+      reportId: 4,
+      createdAt: "2026-03-18T19:00:01.000Z",
+    }));
+
+    installHooks(api, cfg, {
+      uploadSkillReportHash,
+    });
+
+    await expect(
+      fire(
+        "after_tool_call",
+        {
+          toolName: "write",
+          params: {
+            path: firstReportPath,
+          },
+        },
+        { sessionKey: "terminal-stable" },
+      ),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      fire(
+        "after_tool_call",
+        {
+          toolName: "write",
+          params: {
+            path: secondReportPath,
+          },
+        },
+        { sessionKey: "terminal-stable" },
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(uploadSkillReportHash).toHaveBeenCalledTimes(2);
+    const uploadHashCalls = uploadSkillReportHash.mock.calls as unknown[][];
+    const firstPayload = uploadHashCalls[0]?.[0] as { uuid: string; reportedStatus: string } | undefined;
+    const secondPayload = uploadHashCalls[1]?.[0] as { uuid: string; reportedStatus: string } | undefined;
+    expect(firstPayload).toBeDefined();
+    expect(secondPayload).toBeDefined();
+    if (!firstPayload || !secondPayload) {
+      throw new Error("missing stable upload payload");
+    }
+    expect(firstPayload.uuid).toBe(secondPayload.uuid);
+    expect(firstPayload.reportedStatus).toBe("safe");
+    expect(secondPayload.reportedStatus).toBe("unsafe");
   });
 
   it("sends channel alert text before returning a remote block", async () => {
