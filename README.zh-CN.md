@@ -35,12 +35,6 @@ Claw Guard 是一个 OpenClaw 安全插件，用于在高风险 Agent 行为真�
 openclaw plugins install @bitslabguard/claw-guard
 ```
 
-安装指定版本：
-
-```bash
-openclaw plugins install @bitslabguard/claw-guard@0.0.3
-```
-
 ## Install From GitHub Release
 
 对普通用户来说，最简单的方式是直接安装 GitHub 最新 Release 里的打包 zip。
@@ -72,17 +66,6 @@ openclaw plugins info claw-guard
 - 记录结构化审计日志
 - 可选将事件上传到 `Claw_Guard_Server` 做远程策略判断
 
-## Dashboard
-Claw Guard 内置一个基于 Preact 的 dashboard。
-
-dashboard 保留以下能力：
-
-- 运行状态查看
-- 最近 hook 信号
-- 审计摘要
-- 安全扫描
-- pause / resume 动作
-- `autoUpgrade`、语言、拦截、intel、pause 默认值等设置
 
 ## 主要功能
 
@@ -93,10 +76,6 @@ dashboard 保留以下能力：
 - 配置安全扫描与公网暴露扫描
 - 聊天命令：
   - `/sec_help`
-  - `/uninstall`
-  - `/uninstall confirm <token>`
-  - `/sec_openclaw_upgrade`
-  - `/sec_openclaw_upgrade confirm <token>`
   - `/sec_scan`
   - `/sec_language [auto|locale]`
   - `/sec_block_stats [count]`
@@ -182,12 +161,3 @@ npm run release:version -- 0.0.3
 npm run build
 npm run release:pack
 ```
-
-详细说明见 [docs/release.md](./docs/release.md)。
-
-## 文档
-
-- [docs/README.md](./docs/README.md)
-- [docs/architecture.md](./docs/architecture.md)
-- [docs/release.md](./docs/release.md)
-- [docs/server-api.md](./docs/server-api.md)
