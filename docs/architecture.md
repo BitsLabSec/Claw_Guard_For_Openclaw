@@ -45,10 +45,17 @@ Pause behavior:
 
 Local plugin modes:
 
-- `enforce`: block red decisions
-- `audit`: never block, only record and warn
+- `ignore`: observe only; policy results are recorded but not warned or blocked
+- `standard`: apply raw policy decisions as-is
+- `enforce`: upgrade non-allow policy decisions into blocks
 
 Remote transport decisions:
+
+- `block`
+- `warn`
+- `allow`
+
+Local guard decisions:
 
 - `block`
 - `warn`
@@ -57,8 +64,10 @@ Remote transport decisions:
 Typical behavior:
 
 - Local rules evaluate commands, paths, and URLs.
+- Unknown or partially-modeled tools fall back to generic `tool_call` evaluation instead of bypassing the guard.
 - Install operations can be intercepted from message text.
 - Remote policy can upgrade or confirm the decision.
+- The plugin keeps server compatibility by translating internal modes to the current server wire contract when it uploads `SecurityPolicyRequest`.
 - Skill archives and installed skill folders can be matched by hash against server-side intel.
 - Before skill installs, the plugin injects a system instruction that requires the agent to write a local JSON safety report.
 - The core `Claw Guard skill-install policy` lines stay in `src/hooks/skill-report.ts`, and extra generic operation-safety review text is loaded from `src/system-prompts/operation-safety/internal-safety-review.md`.

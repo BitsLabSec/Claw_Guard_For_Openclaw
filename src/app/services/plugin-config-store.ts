@@ -1,12 +1,13 @@
 import type { MutableConfigState } from "./mutable-config-state.js";
 import type { ClawGuardConfig, PauseKillScope } from "../../config/types.js";
 import type { NotificationLocaleState } from "./notification-locale-state.js";
+import { isClawGuardMode } from "../../config/mode.js";
 
 type RecordValue = Record<string, unknown>;
 
 export type DashboardConfigUpdate = {
   enabled?: boolean;
-  mode?: "enforce" | "audit";
+  mode?: ClawGuardConfig["mode"];
   notifications?: {
     defaultLocale?: string;
   };
@@ -95,8 +96,8 @@ export function createPluginConfigStore(
       next.enabled = input.enabled;
     }
     if ("mode" in input) {
-      if (input.mode !== "enforce" && input.mode !== "audit") {
-        throw new Error("mode must be enforce or audit");
+      if (!isClawGuardMode(input.mode)) {
+        throw new Error("mode must be enforce, standard, or ignore");
       }
       next.mode = input.mode;
     }

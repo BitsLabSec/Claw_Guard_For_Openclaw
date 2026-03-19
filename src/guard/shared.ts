@@ -7,6 +7,14 @@ const LOCALHOST_URL_PATTERN = /\b(?:https?:\/\/)?(?:127\.0\.0\.1|localhost|0\.0\
 const METADATA_URL_PATTERN = /\b(?:169\.254\.169\.254|metadata\.google\.internal)\b/i;
 export const SENSITIVE_PATH_PATTERN =
   /(\/etc\/|\/root\/|\/var\/run\/docker\.sock|\.ssh\/|\.aws\/|id_rsa|\.env(?:$|[./]))/i;
+const BLOCKING_INSTRUCTION_REASONS = new Set([
+  "dangerous:destructive_command",
+  "dangerous:remote_script",
+  "dangerous:credential_access",
+  "dangerous:privilege_escalation",
+  "dangerous:cloud_metadata_access",
+  "dangerous:sensitive_path",
+]);
 
 export function anyMatch(list: string[], candidate: string): boolean {
   const c = candidate.trim();
@@ -78,4 +86,21 @@ export function matchUnsafeInstruction(instruction: string): string[] {
     reasons.push("dangerous:sensitive_path");
   }
   return reasons;
+}
+
+export function mergeGuardDecision(left: "allow" | "warn" | "block", right: "allow" | "warn" | "block"): "allow" | "warn" | "block" {
+  if (left === "block" || right === "block") {
+    return "block";
+  }
+  if (left === "warn" || right === "warn") {
+    return "warn";
+  }
+  return "allow";
+}
+
+export function classifyInstructionReasons(reasons: string[]): "warn" | "block" | null {
+  if (reasons.length === 0) {
+    return null;
+  }
+  return reasons.some((reason) => BLOCKING_INSTRUCTION_REASONS.has(reason)) ? "block" : "warn";
 }

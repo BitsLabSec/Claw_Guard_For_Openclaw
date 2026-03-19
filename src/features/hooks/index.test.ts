@@ -63,20 +63,25 @@ function makeMockApi() {
 }
 
 describe("installHooks", () => {
-  it("warns in enforce mode on denied command instead of blocking", async () => {
+  it("blocks in standard mode on denied command", async () => {
     const cfg = baseConfig();
+    cfg.mode = "standard";
     cfg.rules.deny.commands = ["danger"];
-    const { api, fire, warn } = makeMockApi();
+    const { api, fire } = makeMockApi();
 
     installHooks(api, cfg);
 
-    await expect(fire("before_tool_call", { toolName: "command", params: { command: "danger" } })).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(1);
+    await expect(
+      fire("before_tool_call", { toolName: "command", params: { command: "danger" } }),
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (denylist:command)",
+    });
   });
 
   it("sends channel warning text for yellow tool calls", async () => {
     const cfg = baseConfig();
-    cfg.rules.deny.commands = ["danger"];
+    cfg.mode = "standard";
     cfg.notifications.defaultLocale = "zh-CN";
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-install-"));
     const storePath = path.join(tempDir, "sessions.json");
@@ -108,7 +113,7 @@ describe("installHooks", () => {
     await expect(
       fire(
         "before_tool_call",
-        { toolName: "command", params: { command: "danger" } },
+        { toolName: "browser", params: { action: "open", targetUrl: "http://127.0.0.1:8787/healthz" } },
         { sessionKey: "agent:main" },
       ),
     ).resolves.toBeUndefined();
@@ -121,35 +126,37 @@ describe("installHooks", () => {
     );
   });
 
-  it("warns in audit mode on denied command", async () => {
+  it("ignores denied commands in ignore mode", async () => {
     const cfg = baseConfig();
-    cfg.mode = "audit";
+    cfg.mode = "ignore";
     cfg.rules.deny.commands = ["danger"];
     const { api, fire, warn } = makeMockApi();
 
     installHooks(api, cfg);
 
     await fire("before_tool_call", { toolName: "command", params: { command: "danger" } });
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
   });
 
-  it("warns in enforce mode on denied path from official read tool", async () => {
+  it("blocks in enforce mode on denied path from official read tool", async () => {
     const cfg = baseConfig();
     cfg.rules.deny.paths = ["/workspace/secret.txt"];
-    const { api, fire, warn } = makeMockApi();
+    const { api, fire } = makeMockApi();
 
     installHooks(api, cfg);
 
     await expect(
       fire("before_tool_call", { toolName: "read", params: { path: "/workspace/secret.txt" } }),
-    ).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(1);
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (denylist:path)",
+    });
   });
 
-  it("warns in enforce mode on denied url from browser tool", async () => {
+  it("blocks in enforce mode on denied url from browser tool", async () => {
     const cfg = baseConfig();
     cfg.rules.deny.urls = ["https://evil.example"];
-    const { api, fire, warn } = makeMockApi();
+    const { api, fire } = makeMockApi();
 
     installHooks(api, cfg);
 
@@ -158,8 +165,10 @@ describe("installHooks", () => {
         toolName: "browser",
         params: { action: "open", targetUrl: "https://evil.example" },
       }),
-    ).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(1);
+    ).resolves.toEqual({
+      block: true,
+      blockReason: "claw-guard blocked (denylist:url)",
+    });
   });
 
   it("blocks when the guard server marks a command malicious", async () => {
@@ -697,7 +706,7 @@ describe("installHooks", () => {
     expect(signals).toContainEqual({
       hook: "before_tool_call",
       status: "seen",
-      detail: "tool:custom_tool",
+      detail: "custom_tool: custom_tool value=x",
     });
   });
 

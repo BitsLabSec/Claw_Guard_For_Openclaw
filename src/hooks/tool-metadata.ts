@@ -195,13 +195,13 @@ export function readToolEventWithMetadata(event: PluginHookBeforeToolCallEvent):
   const canonicalToolName = normalizeHookToolName(event.toolName);
   const metadata = TOOL_METADATA[canonicalToolName];
   if (!metadata) {
-    return null;
+    return { kind: "tool_call", toolName: canonicalToolName, params: event.params };
   }
 
   if (metadata.kind === "command") {
     const command = firstString(event.params, metadata.commandPaths);
     if (!command) {
-      return null;
+      return { kind: "tool_call", toolName: canonicalToolName, params: event.params };
     }
     const args = metadata.argsPaths
       ? firstString(event.params, metadata.argsPaths) ?? firstStringArray(event.params, metadata.argsPaths)
@@ -212,7 +212,7 @@ export function readToolEventWithMetadata(event: PluginHookBeforeToolCallEvent):
   if (metadata.kind === "file") {
     const filePath = firstString(event.params, metadata.pathPaths);
     if (!filePath) {
-      return null;
+      return { kind: "tool_call", toolName: canonicalToolName, params: event.params };
     }
     return { kind: "file", action: metadata.action, path: filePath };
   }
@@ -223,9 +223,7 @@ export function readToolEventWithMetadata(event: PluginHookBeforeToolCallEvent):
 
   const url = firstString(event.params, metadata.urlPaths);
   if (!url) {
-    return metadata.fallbackToToolCall
-      ? { kind: "tool_call", toolName: canonicalToolName, params: event.params }
-      : null;
+    return { kind: "tool_call", toolName: canonicalToolName, params: event.params };
   }
   if (metadata.kind === "url") {
     return { kind: "url", url };

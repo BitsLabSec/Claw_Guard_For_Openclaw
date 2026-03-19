@@ -176,7 +176,7 @@ describe("dashboard App", () => {
     const form = document.querySelector("form");
 
     await act(async () => {
-      modeSelect.value = "audit";
+      modeSelect.value = "standard";
       modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await act(async () => {
@@ -211,7 +211,7 @@ describe("dashboard App", () => {
       intercept: { installOperations: boolean };
       pause: { killGraceMs: number };
     };
-    expect(payload.mode).toBe("audit");
+    expect(payload.mode).toBe("standard");
     expect(payload.notifications.defaultLocale).toBe("zh-CN");
     expect(payload.intercept.installOperations).toBe(false);
     expect(payload.pause.killGraceMs).toBe(4500);

@@ -1,9 +1,9 @@
 import type {
   ClawGuardConfig,
-  ClawGuardMode,
   ClawGuardRuleList,
   PauseKillScope,
 } from "./types.js";
+import { resolveClawGuardMode } from "./mode.js";
 
 const DEFAULT_INTEL_ENDPOINT = "https://api.clawguard.cc";
 
@@ -34,13 +34,6 @@ function resolveRuleList(value: unknown): ClawGuardRuleList {
   };
 }
 
-function resolveMode(value: unknown): ClawGuardMode {
-  if (value === "audit" || value === "enforce") {
-    return value;
-  }
-  return "enforce";
-}
-
 function resolvePauseKillScope(value: unknown): PauseKillScope {
   if (value === "managed" || value === "descendants") {
     return value;
@@ -63,7 +56,7 @@ export function resolveClawGuardConfig(value: unknown): ClawGuardConfig {
   const envIntelApiKey = readEnvOverride("CG_INTEL_API_KEY");
 
   const enabled = typeof raw.enabled === "boolean" ? raw.enabled : true;
-  const mode = resolveMode(raw.mode);
+  const mode = resolveClawGuardMode(raw.mode);
 
   const notifications = isRecord(raw.notifications) ? raw.notifications : {};
   const pause = isRecord(raw.pause) ? raw.pause : {};

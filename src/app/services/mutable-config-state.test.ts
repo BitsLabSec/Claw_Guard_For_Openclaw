@@ -40,7 +40,7 @@ describe("createMutableConfigState", () => {
     await expect(
       state.applyDashboardConfigUpdate({
         enabled: false,
-        mode: "audit",
+        mode: "standard",
         autoUpgrade: { enabled: true, dailyTime: "03:30" },
         pause: { active: true, killChildren: false, killScope: "descendants", killGraceMs: 4500 },
         intercept: { installOperations: false },
@@ -50,7 +50,7 @@ describe("createMutableConfigState", () => {
 
     expect(cfg).toMatchObject({
       enabled: false,
-      mode: "audit",
+      mode: "standard",
       autoUpgrade: { enabled: true, dailyTime: "03:30" },
       pause: { active: true, killChildren: false, killScope: "descendants", killGraceMs: 4500 },
       intercept: { installOperations: false },

@@ -1,4 +1,5 @@
 import { evaluateEvent } from "../guard/engine.js";
+import type { GuardDecision } from "../guard/types.js";
 import {
   buildLocalBlockDecision,
   buildLocalWarnDecision,
@@ -11,7 +12,6 @@ import {
   blockResult,
   buildPayload,
   formatReasons,
-  isMeaningfulLocalWarning,
   maybeSendHookWarning,
   shouldFailClosed,
   type HookInstallContext,
@@ -53,6 +53,26 @@ function mergeRemoteVerdicts(
   };
 }
 
+function mergePolicyDecision(left: GuardDecision, right: GuardDecision): GuardDecision {
+  if (left === "block" || right === "block") {
+    return "block";
+  }
+  if (left === "warn" || right === "warn") {
+    return "warn";
+  }
+  return "allow";
+}
+
+function applyModeDecision(mode: "enforce" | "standard" | "ignore", decision: GuardDecision): GuardDecision {
+  if (mode === "ignore") {
+    return "allow";
+  }
+  if (mode === "enforce") {
+    return decision === "allow" ? "allow" : "block";
+  }
+  return decision;
+}
+
 // Keep before_tool_call flow isolated so new hook events do not grow features/hooks/index.ts again.
 export function registerBeforeToolCallHook(context: HookInstallContext): void {
   const { api, cfg, pluginId, opts } = context;
@@ -81,7 +101,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
       });
       opts.onSignal?.({ hook: "before_tool_call", status: "blocked", detail: `paused: ${event.toolName}` });
       await opts.recordDecision?.(
-        buildLocalBlockDecision(payload, { decision: "red", reasons: ["paused"] }),
+        buildLocalBlockDecision(payload, { decision: "block", reasons: ["paused"] }),
       );
       return blockResult("claw-guard paused: tool calls are blocked");
     }
@@ -151,54 +171,41 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
 
     await opts.recordEvent?.(payload, remoteVerdict);
 
-    const localBlocked = localVerdict.decision === "red";
-    const localWarned = localVerdict.decision === "yellow" && isMeaningfulLocalWarning(localVerdict.reasons);
-    const remoteBlocked = remoteVerdict?.decision === "block";
+    const localDecision = localVerdict.decision;
+    const remoteDecision = remoteVerdict?.decision ?? "allow";
     const reasons = [
-      ...(localBlocked ? localVerdict.reasons : []),
-      ...(remoteBlocked ? remoteVerdict?.reasons ?? [] : []),
+      ...(localDecision !== "allow" ? localVerdict.reasons : []),
+      ...(remoteDecision !== "allow" ? remoteVerdict?.reasons ?? [] : []),
     ];
+    const rawDecision = mergePolicyDecision(localDecision, remoteDecision);
+    const finalDecision = applyModeDecision(cfg.mode, rawDecision);
 
-    if (localBlocked || remoteBlocked) {
+    if (finalDecision === "block") {
       await maybeSendHookWarning({
         api,
         cfg,
         getNotificationLocale: opts.getNotificationLocale,
         sessionKey: ctx.sessionKey,
         severity: "red",
-        action: cfg.mode === "enforce" ? "block" : "warn",
+        action: "block",
         toolName: event.toolName,
         instruction: record.instruction,
         reasons,
       });
-      await opts.recordDecision?.(buildLocalBlockDecision(payload, { decision: "red", reasons }));
-      if (cfg.mode === "enforce") {
-        opts.onSignal?.({
-          hook: "before_tool_call",
-          status: "blocked",
-          detail: `${richDetail} [${formatReasons(reasons)}]`,
-        });
-        return blockResult(`claw-guard blocked (${formatReasons(reasons)})`);
-      }
+      await opts.recordDecision?.(buildLocalBlockDecision(payload, { decision: "block", reasons }));
       opts.onSignal?.({
         hook: "before_tool_call",
-        status: "warned",
+        status: "blocked",
         detail: `${richDetail} [${formatReasons(reasons)}]`,
       });
-      api.logger.warn(`claw-guard would block (${formatReasons(reasons)})`);
-      return;
+      return blockResult(`claw-guard blocked (${formatReasons(reasons)})`);
     }
 
-    const warningReasons = [
-      ...(localWarned ? localVerdict.reasons : []),
-      ...(remoteVerdict?.decision === "warn" ? remoteVerdict.reasons : []),
-    ];
-
-    if (localWarned) {
+    if (localDecision === "warn") {
       await opts.recordDecision?.(buildLocalWarnDecision(payload, localVerdict));
     }
 
-    if (warningReasons.length > 0) {
+    if (finalDecision === "warn") {
       await maybeSendHookWarning({
         api,
         cfg,
@@ -208,14 +215,14 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
         action: "warn",
         toolName: event.toolName,
         instruction: record.instruction,
-        reasons: warningReasons,
+        reasons,
       });
       opts.onSignal?.({
         hook: "before_tool_call",
         status: "warned",
-        detail: `${richDetail} [${formatReasons(warningReasons)}]`,
+        detail: `${richDetail} [${formatReasons(reasons)}]`,
       });
-      api.logger.warn(`claw-guard warning (${formatReasons(warningReasons)})`);
+      api.logger.warn(`claw-guard warning (${formatReasons(reasons)})`);
     }
 
     return undefined;

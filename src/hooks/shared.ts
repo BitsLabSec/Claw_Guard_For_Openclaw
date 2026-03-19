@@ -1,6 +1,7 @@
 import type { OpenClawPluginApi, PluginHookBeforeToolCallResult } from "../openclaw.js";
 import type { PluginHookMessageReceivedEvent } from "../types/openclaw-events.js";
 import type { ClawGuardConfig } from "../config/types.js";
+import { toServerCompatClawGuardMode } from "../config/mode.js";
 import type {
   SecurityPolicyRequest,
   SecurityPolicyResponse,
@@ -56,7 +57,7 @@ export function buildPayload(
   return {
     ts: new Date().toISOString(),
     pluginId,
-    mode: cfg.mode,
+    mode: toServerCompatClawGuardMode(cfg.mode),
     event,
   };
 }

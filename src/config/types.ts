@@ -1,4 +1,4 @@
-export type ClawGuardMode = "enforce" | "audit";
+export type ClawGuardMode = "enforce" | "standard" | "ignore";
 export type PauseKillScope = "managed" | "descendants";
 
 export type ClawGuardRuleList = {

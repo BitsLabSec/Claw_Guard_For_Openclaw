@@ -18,6 +18,7 @@ Compatibility rules:
 
 - the server should ignore unknown fields
 - existing fields should only be extended, not renamed in place
+- `Claw_Guard` may keep richer internal mode semantics and translate them into the current wire `mode` values for server compatibility
 
 ## Decision Terms
 
@@ -38,6 +39,15 @@ Mapping:
 - `block` -> high-risk action, block in `enforce`
 - `warn` -> continue but audit and warn
 - `allow` -> continue normally
+
+Plugin compatibility note:
+
+- internal plugin modes are `enforce`, `standard`, and `ignore`
+- wire `mode` stays compatible with the current server contract
+- plugin mapping:
+  - internal `enforce` -> wire `enforce`
+  - internal `standard` -> wire `enforce`
+  - internal `ignore` -> wire `audit`
 
 ## SecurityPolicyRequest
 
@@ -228,8 +238,8 @@ Expected status codes:
 
 Plugin-side handling:
 
-- `block`: block only in `enforce`
-- `warn`: do not block; audit and warn
+- `block`: block in plugin `standard` and `enforce`
+- `warn`: warn in plugin `standard`; block in plugin `enforce`; ignore in plugin `ignore`
 - request failure:
   - block if `mode=enforce` and `intel.failClosed=true`
   - otherwise fallback to the local rule engine only
@@ -271,8 +281,8 @@ Expected status codes:
 
 Plugin-side handling:
 
-- `block`: local path installs can be blocked before execution in `enforce`
-- `warn`: continue but warn and audit
+- `block`: local path installs can be blocked before execution in plugin `standard` and `enforce`
+- `warn`: continue but warn in plugin `standard`; block in plugin `enforce`; ignore in plugin `ignore`
 - post-download checks discovered only after the install completes should warn and audit immediately
 
 ### `POST /v1/skill-report/upload-hash`

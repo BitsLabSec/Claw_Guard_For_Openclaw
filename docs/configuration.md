@@ -20,7 +20,7 @@ Top-level config fields:
 
 Important defaults:
 
-- `mode`: `enforce`
+- `mode`: `standard`
 - `notifications.channelWarningsEnabled`: `true`
 - `autoUpgrade.enabled`: `false`
 - `pause.active`: `false`
@@ -38,9 +38,15 @@ Runtime overrides:
 - `CG_INTEL_ENDPOINT`: override the intel server endpoint without changing checked-in config
 - `CG_INTEL_API_KEY`: override the intel server API key for local or private environments
 
+Mode semantics:
+
+- `ignore`: observe and audit only; do not warn or block from policy decisions
+- `standard`: apply policy decisions as-is; `warn` warns and `block` blocks
+- `enforce`: upgrade all non-allow policy decisions into blocks
+
 ## Rule Model
 
-Local rules are strict allow/deny lists:
+Local rules combine explicit allow/deny lists with built-in heuristics:
 
 - `rules.allow.commands`
 - `rules.allow.paths`
@@ -49,7 +55,14 @@ Local rules are strict allow/deny lists:
 - `rules.deny.paths`
 - `rules.deny.urls`
 
-These rules are used by the local guard engine before or alongside remote policy evaluation.
+Rule outcomes:
+
+- explicit allowlist matches: `allow`
+- explicit denylist matches: `block`
+- built-in heuristics: `warn` or `block` depending on severity
+- no match: `allow`
+
+These local decisions are combined with remote policy evaluation before the selected plugin mode decides whether to allow, warn, or block.
 
 ## Dashboard Features
 

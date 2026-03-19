@@ -15,9 +15,10 @@
         "type": "string",
         "enum": [
           "enforce",
-          "audit"
+          "standard",
+          "ignore"
         ],
-        "default": "enforce"
+        "default": "standard"
       },
       "notifications": {
         "type": "object",
@@ -217,7 +218,7 @@
     },
     "mode": {
       "label": "Mode",
-      "help": "enforce blocks red decisions; audit never blocks."
+      "help": "enforce blocks warn/block decisions, standard warns on warn and blocks on block, ignore only records."
     },
     "notifications.channelWarningsEnabled": {
       "label": "Channel Warning Replies",

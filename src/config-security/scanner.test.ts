@@ -155,7 +155,7 @@ describe("createConfigSecurityScanner", () => {
               enabled: true,
               config: {
                 enabled: true,
-                mode: "audit",
+                mode: "ignore",
                 intercept: {
                   installOperations: false,
                 },
@@ -176,7 +176,7 @@ describe("createConfigSecurityScanner", () => {
     const report = await scanner.scan();
     const ids = findingIds(report);
 
-    expect(ids).toContain("claw-guard-audit-mode");
+    expect(ids).toContain("claw-guard-ignore-mode");
     expect(ids).toContain("claw-guard-install-intercept-disabled");
     expect(ids).toContain("claw-guard-allow-wildcard");
   });

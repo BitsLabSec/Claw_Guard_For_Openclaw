@@ -540,7 +540,7 @@ describe("clawGuardPlugin uninstall command", () => {
         url: "/clawguard/api/action/settings",
         body: JSON.stringify({
           enabled: true,
-          mode: "audit",
+          mode: "standard",
           notifications: { defaultLocale: "zh-CN" },
           intercept: { installOperations: false },
           intel: { uploadEnabled: false, failClosed: true },
@@ -586,7 +586,7 @@ describe("clawGuardPlugin uninstall command", () => {
     };
     expect(savedMutableConfig).toMatchObject({
       enabled: true,
-      mode: "audit",
+      mode: "standard",
       intercept: { installOperations: false },
       intel: { uploadEnabled: false, failClosed: true },
       autoUpgrade: { enabled: true, dailyTime: "03:30" },

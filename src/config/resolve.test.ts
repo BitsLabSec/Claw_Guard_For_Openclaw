@@ -10,7 +10,7 @@ describe("resolveClawGuardConfig", () => {
     const cfg = resolveClawGuardConfig(undefined);
 
     expect(cfg.enabled).toBe(true);
-    expect(cfg.mode).toBe("enforce");
+    expect(cfg.mode).toBe("standard");
     expect(cfg.notifications.channelWarningsEnabled).toBe(true);
     expect(cfg.notifications.defaultLocale).toBeUndefined();
     expect(cfg.pause.active).toBe(false);
@@ -84,5 +84,11 @@ describe("resolveClawGuardConfig", () => {
 
     expect(cfg.notifications.channelWarningsEnabled).toBe(false);
     expect(cfg.notifications.defaultLocale).toBe("ja-JP");
+  });
+
+  it("maps legacy audit mode to ignore", () => {
+    const cfg = resolveClawGuardConfig({ mode: "audit" });
+
+    expect(cfg.mode).toBe("ignore");
   });
 });

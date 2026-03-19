@@ -54,7 +54,8 @@ export function SettingsView(props: {
                   onChange={(event) => props.onChange("mode", (event.currentTarget as HTMLSelectElement).value)}
                 >
                   <option value="enforce">enforce</option>
-                  <option value="audit">audit</option>
+                  <option value="standard">standard</option>
+                  <option value="ignore">ignore</option>
                 </select>
               </div>
               <div class="field">

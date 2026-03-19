@@ -1,6 +1,6 @@
 import type { ClawGuardConfig } from "../config/types.js";
 
-export type GuardDecision = "red" | "yellow" | "green";
+export type GuardDecision = "allow" | "warn" | "block";
 
 export type GuardVerdict = {
   decision: GuardDecision;

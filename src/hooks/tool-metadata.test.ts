@@ -113,18 +113,18 @@ describe("readToolEventWithMetadata", () => {
     ).toEqual({ kind: "tool_call", toolName: "browser", params: { action: "snapshot", targetId: "tab-1" } });
   });
 
-  it("returns null for unknown or incomplete tools", () => {
+  it("falls back to generic tool_call for unknown or incomplete tools", () => {
     expect(
       readToolEventWithMetadata({
         toolName: "unknown_tool",
         params: {},
       }),
-    ).toBeNull();
+    ).toEqual({ kind: "tool_call", toolName: "unknown_tool", params: {} });
     expect(
       readToolEventWithMetadata({
         toolName: "read",
         params: {},
       }),
-    ).toBeNull();
+    ).toEqual({ kind: "tool_call", toolName: "read", params: {} });
   });
 });

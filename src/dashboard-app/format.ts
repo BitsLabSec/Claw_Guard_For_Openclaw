@@ -4,7 +4,7 @@ import type { DashboardSettingsForm } from "./types.js";
 export function createSettingsForm(): DashboardSettingsForm {
   return {
     enabled: false,
-    mode: "enforce",
+    mode: "standard",
     defaultLocale: "",
     installInterception: false,
     intelUploadEnabled: false,
@@ -23,7 +23,7 @@ export function bindSettingsFormFromStatus(
 ): DashboardSettingsForm {
   return {
     enabled: Boolean(status.config.enabled),
-    mode: status.config.mode || "enforce",
+    mode: status.config.mode || "standard",
     defaultLocale: status.config.notificationsDefaultLocale || "",
     installInterception: Boolean(status.config.installInterception),
     intelUploadEnabled: Boolean(status.config.intelUploadEnabled),

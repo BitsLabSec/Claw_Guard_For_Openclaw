@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { ClawGuardConfig, ClawGuardMode, PauseKillScope } from "../../config/types.js";
+import { normalizeStoredClawGuardMode } from "../../config/mode.js";
 import type { DashboardConfigUpdate } from "./plugin-config-store.js";
 
 type MutableConfigStateFile = {
@@ -50,8 +51,9 @@ function sanitizeState(input: unknown): MutableConfigStateFile {
   if (typeof input.enabled === "boolean") {
     next.enabled = input.enabled;
   }
-  if (input.mode === "audit" || input.mode === "enforce") {
-    next.mode = input.mode;
+  const normalizedMode = normalizeStoredClawGuardMode(input.mode);
+  if (normalizedMode) {
+    next.mode = normalizedMode;
   }
   if (isRecord(input.autoUpgrade)) {
     next.autoUpgrade = {};

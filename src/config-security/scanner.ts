@@ -503,13 +503,23 @@ export function createConfigSecurityScanner(
             recommendation: "Set claw-guard config.enabled=true for enforcement.",
           });
         }
-        if (readLowerString(guardConfig.mode) === "audit") {
+        const guardMode = readLowerString(guardConfig.mode);
+        if (guardMode === "ignore") {
           addFinding(findings, {
-            id: "claw-guard-audit-mode",
-            severity: "medium",
-            title: "Claw Guard runs in audit mode",
+            id: "claw-guard-ignore-mode",
+            severity: "high",
+            title: "Claw Guard runs in ignore mode",
             path: "plugins.entries.claw-guard.config.mode",
-            recommendation: "Use enforce mode in production to block risky actions.",
+            recommendation: "Use standard or enforce mode in production to activate local protections.",
+          });
+        }
+        if (guardMode === "standard") {
+          addFinding(findings, {
+            id: "claw-guard-standard-mode",
+            severity: "medium",
+            title: "Claw Guard runs in standard mode",
+            path: "plugins.entries.claw-guard.config.mode",
+            recommendation: "Use enforce mode in production if warnings should become hard blocks.",
           });
         }
 
