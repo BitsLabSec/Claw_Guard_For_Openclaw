@@ -120,6 +120,13 @@ describe("i18n notices", () => {
             title: "Gateway authentication is disabled",
             path: "gateway.auth.mode",
           },
+          {
+            id: "claw-guard-standard-mode",
+            severity: "medium",
+            title: "Claw Guard runs in standard mode",
+            path: "plugins.entries.claw-guard.config.mode",
+            recommendation: "Use enforce mode in production if warnings should become hard blocks.",
+          },
         ],
       },
       exposure: {
@@ -130,6 +137,8 @@ describe("i18n notices", () => {
 
     expect(message).toContain("Claw Guard 安全扫描结果");
     expect(message).toContain("Gateway 认证已被关闭");
+    expect(message).toContain("Claw Guard 当前处于 standard 模式");
+    expect(message).toContain("如果生产环境希望把告警升级为硬拦截");
     expect(message).toContain("未发现公网暴露问题");
   });
 });

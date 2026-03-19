@@ -212,6 +212,10 @@ function translateZhConfigFinding(finding: ConfigSecurityFinding): ConfigSecurit
       title: "Claw Guard 运行时防护已关闭",
       recommendation: "请设置 claw-guard config.enabled=true 以启用防护。",
     },
+    "claw-guard-standard-mode": {
+      title: "Claw Guard 当前处于 standard 模式",
+      recommendation: "如果生产环境希望把告警升级为硬拦截，建议切换到 enforce 模式。",
+    },
     "claw-guard-audit-mode": {
       title: "Claw Guard 当前处于 audit 模式",
       recommendation: "生产环境建议切换到 enforce 模式以阻断高风险操作。",
