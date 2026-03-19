@@ -5,6 +5,16 @@ import {
   type HookInstallContext,
 } from "./shared.js";
 
+function shouldLogReceivedMessages(): boolean {
+  const rawValue = process.env.CG_LOG_RECEIVED_MESSAGES;
+  if (typeof rawValue !== "string") {
+    return false;
+  }
+  const normalizedValue = rawValue.trim().toLowerCase();
+  // Require an explicit opt-in so published plugin builds do not log message snippets by default.
+  return normalizedValue === "1" || normalizedValue === "true" || normalizedValue === "yes";
+}
+
 // Keep message_received behavior separate so additional message flows stay additive.
 export function registerMessageReceivedHook(context: HookInstallContext): void {
   const { api, opts } = context;
@@ -30,7 +40,7 @@ export function registerMessageReceivedHook(context: HookInstallContext): void {
       throw new Error("claw-guard paused: incoming messages are blocked");
     }
 
-    if (process.env.NODE_ENV !== "production") {
+    if (shouldLogReceivedMessages()) {
       opts.onSignal?.({ hook: "message_received", status: "seen", detail: snippet });
     }
   });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import os from "node:os";
 import path from "node:path";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -63,6 +63,20 @@ function makeMockApi() {
 }
 
 describe("installHooks", () => {
+  const originalLogReceivedMessages = process.env.CG_LOG_RECEIVED_MESSAGES;
+
+  beforeEach(() => {
+    delete process.env.CG_LOG_RECEIVED_MESSAGES;
+  });
+
+  afterEach(() => {
+    if (originalLogReceivedMessages === undefined) {
+      delete process.env.CG_LOG_RECEIVED_MESSAGES;
+      return;
+    }
+    process.env.CG_LOG_RECEIVED_MESSAGES = originalLogReceivedMessages;
+  });
+
   it("blocks in standard mode on denied command", async () => {
     const cfg = baseConfig();
     cfg.mode = "standard";
@@ -572,6 +586,45 @@ describe("installHooks", () => {
       fire("message_received", { from: "user", content: "hello world" }),
     ).resolves.toBeUndefined();
     expect(recordDecision).not.toHaveBeenCalled();
+  });
+
+  it("does not emit message_received observation signals by default", async () => {
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+    const signals: Array<{ hook: string; status: string; detail: string }> = [];
+
+    installHooks(api, cfg, {
+      onSignal(signal) {
+        signals.push(signal);
+      },
+    });
+
+    await expect(
+      fire("message_received", { from: "user", content: "openclaw skills install risky-skill" }),
+    ).resolves.toBeUndefined();
+    expect(signals).toEqual([]);
+  });
+
+  it("emits message_received observation signals when CG_LOG_RECEIVED_MESSAGES is enabled", async () => {
+    process.env.CG_LOG_RECEIVED_MESSAGES = "1";
+    const cfg = baseConfig();
+    const { api, fire } = makeMockApi();
+    const signals: Array<{ hook: string; status: string; detail: string }> = [];
+
+    installHooks(api, cfg, {
+      onSignal(signal) {
+        signals.push(signal);
+      },
+    });
+
+    await expect(
+      fire("message_received", { from: "user", content: "openclaw skills install risky-skill" }),
+    ).resolves.toBeUndefined();
+    expect(signals).toContainEqual({
+      hook: "message_received",
+      status: "seen",
+      detail: "openclaw skills install risky-skill",
+    });
   });
 
   it("keeps the post-download skill hash lookup for clawhub installs", async () => {

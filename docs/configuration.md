@@ -37,6 +37,7 @@ Runtime overrides:
 
 - `CG_INTEL_ENDPOINT`: override the intel server endpoint without changing checked-in config
 - `CG_INTEL_API_KEY`: override the intel server API key for local or private environments
+- `CG_LOG_RECEIVED_MESSAGES`: set to `1`, `true`, or `yes` to emit `message_received` user-message snippets into Claw Guard hook observation logs for debugging; default is off
 
 Mode semantics:
 
