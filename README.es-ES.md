@@ -8,6 +8,15 @@
 
 Claw Guard es un plugin de seguridad para OpenClaw que agrega una capa de proteccion local antes de ejecutar acciones de agente arriesgadas.
 
+## Por que Claw Guard?
+
+1. Inteligencia de amenazas compartida: Claw Guard puede compartir detecciones de skills maliciosas en todo el ecosistema de OpenClaw, para que una amenaza confirmada ayude a proteger tambien a otros usuarios.
+2. Revision distribuida con IA: los skills sospechosos pueden evaluarse tanto con el modelo local de OpenClaw de cada usuario como con la canalizacion de analisis en la nube de Claw Guard.
+3. Doble capa de deteccion: la proteccion no depende de un unico punto de control. Claw Guard combina inspeccion local con deteccion opcional en la nube.
+4. Cobertura amplia: Claw Guard esta pensado para inspeccionar skills, archivos, comandos y URL de riesgo.
+5. Respuesta en tiempo real: el comportamiento malicioso confirmado puede bloquearse de inmediato, mientras que el comportamiento riesgoso con menor certeza puede generar una advertencia para el usuario.
+6. Subidas con enfoque de privacidad: el plugin esta disenado para no subir secretos del usuario ni contenido privado completo. El lado remoto solo recibe metadatos relevantes para seguridad, como skills, rutas de archivos, lineas de comando, URL y el contexto de tool calls de OpenClaw. La implementacion del servidor tambien esta planificada como codigo abierto.
+
 ## Install
 
 Si quieres que el agente de OpenClaw haga la instalacion automaticamente, enviale este prompt:
