@@ -7,7 +7,7 @@ function format(message: GuardNoticeMessage): string {
   const action =
     message.action === "block"
       ? "이 작업은 안전을 위해 차단되었습니다."
-      : "이 작업은 위험할 수 있습니다. 계속하기 전에 확인하세요.";
+      : "이 작업은 허용되었지만 위험할 수 있습니다. 위 경고 내용을 주의해서 확인하세요.";
   const reasons = message.reasons.length > 0 ? message.reasons.join(", ") : "지정되지 않음";
   return [
     title,

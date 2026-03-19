@@ -7,7 +7,7 @@ function format(message: GuardNoticeMessage): string {
   const action =
     message.action === "block"
       ? "Eto deistvie bylo zablokirovano iz soobrazhenii bezopasnosti."
-      : "Eto deistvie schitaetsya riskovannym. Proverte ego pered prodolzheniem.";
+      : "Eto deistvie bylo razresheno, no schitaetsya riskovannym. Vnimatelno proverte preduprezhdenie vyshe.";
   const reasons = message.reasons.length > 0 ? message.reasons.join(", ") : "ne ukazano";
   return [
     title,

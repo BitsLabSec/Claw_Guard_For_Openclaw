@@ -7,7 +7,7 @@ function format(message: GuardNoticeMessage): string {
   const action =
     message.action === "block"
       ? "该操作已被安全策略拦截。"
-      : "该操作被判定为存在风险，请先确认再继续。";
+      : "该操作已放行，但被判定为存在风险，请留意上述告警信息。";
   const reasons = message.reasons.length > 0 ? message.reasons.join("，") : "未说明";
   return [
     title,

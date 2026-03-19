@@ -7,7 +7,7 @@ function format(message: GuardNoticeMessage): string {
   const action =
     message.action === "block"
       ? "この操作は安全のためブロックされました。"
-      : "この操作はリスクありと判定されました。続行前に確認してください。";
+      : "この操作は許可されましたが、リスクありと判定されました。上記の警告内容に注意してください。";
   const reasons = message.reasons.length > 0 ? message.reasons.join("、") : "未指定";
   return [
     title,

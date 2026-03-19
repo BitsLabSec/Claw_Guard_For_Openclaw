@@ -7,7 +7,7 @@ function format(message: GuardNoticeMessage): string {
   const action =
     message.action === "block"
       ? "Cette action a ete bloquee pour des raisons de securite."
-      : "Cette action semble risquee. Verifiez-la avant de continuer.";
+      : "Cette action a ete autorisee, mais elle semble risquee. Verifiez attentivement les details de l'avertissement.";
   const reasons = message.reasons.length > 0 ? message.reasons.join(", ") : "non precise";
   return [
     title,

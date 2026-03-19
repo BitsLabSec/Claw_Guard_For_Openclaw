@@ -35,6 +35,8 @@ describe("i18n notices", () => {
     expect(message).toContain("Claw Guard 警告");
     expect(message).toContain("工具：exec");
     expect(message).toContain("检测到破坏性命令");
+    expect(message).toContain("该操作已放行，但被判定为存在风险");
+    expect(message).not.toContain("请先确认再继续");
   });
 
   it("formats localized block reasons", () => {
