@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   formatBlockStatsCommand,
+  formatGuardBlockReason,
   formatGuardNotice,
   formatLanguageCommand,
+  formatPausedGuardBlock,
+  formatRemoteFailureGuardBlock,
   formatSecurityScanCommand,
   formatUninstallCommand,
   formatUpgradeCommand,
@@ -31,6 +34,15 @@ describe("i18n notices", () => {
 
     expect(message).toContain("Claw Guard 警告");
     expect(message).toContain("工具：exec");
+    expect(message).toContain("检测到破坏性命令");
+  });
+
+  it("formats localized block reasons", () => {
+    expect(formatGuardBlockReason("zh-CN", ["denylist:url"])).toBe("Claw Guard 已拦截 (命中了 URL 黑名单)");
+    expect(formatPausedGuardBlock("zh-CN")).toBe("Claw Guard 已暂停：工具调用已被拦截");
+    expect(formatRemoteFailureGuardBlock("en-US")).toBe(
+      "claw-guard blocked because guard server evaluation failed",
+    );
   });
 
   it("resolves locale from accept-language", () => {

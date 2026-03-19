@@ -8,6 +8,12 @@ import { jaJPCatalog } from "./locales/ja-JP.js";
 import { koKRCatalog } from "./locales/ko-KR.js";
 import { ruRUCatalog } from "./locales/ru-RU.js";
 import { zhCNCatalog } from "./locales/zh-CN.js";
+import {
+  formatLocalizedBlockReason,
+  formatLocalizedGuardReasons,
+  formatPausedBlockReason,
+  formatRemoteFailureBlockReason,
+} from "./reasons.js";
 import type { SecurityScanCommandResult } from "./security-scan.js";
 import { SUPPORTED_LOCALES, type GuardNoticeCatalog, type GuardNoticeMessage, type SupportedLocale } from "./types.js";
 
@@ -118,7 +124,22 @@ export function formatGuardNotice(
   locale: SupportedLocale,
   message: GuardNoticeMessage,
 ): string {
-  return catalogs[locale].formatGuardNotice(message);
+  return catalogs[locale].formatGuardNotice({
+    ...message,
+    reasons: formatLocalizedGuardReasons(locale, message.reasons),
+  });
+}
+
+export function formatGuardBlockReason(locale: SupportedLocale, reasons: string[]): string {
+  return formatLocalizedBlockReason(locale, reasons);
+}
+
+export function formatPausedGuardBlock(locale: SupportedLocale): string {
+  return formatPausedBlockReason(locale);
+}
+
+export function formatRemoteFailureGuardBlock(locale: SupportedLocale): string {
+  return formatRemoteFailureBlockReason(locale);
 }
 
 export function formatLanguageCommand(

@@ -9,6 +9,12 @@ import {
 } from "./decision-log.js";
 import { buildSecurityEventFromBeforeToolCall } from "./security-event.js";
 import {
+  formatGuardBlockReason,
+  formatPausedGuardBlock,
+  formatRemoteFailureGuardBlock,
+  resolveSupportedLocale,
+} from "../i18n/index.js";
+import {
   blockResult,
   buildPayload,
   formatReasons,
@@ -78,6 +84,11 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
   const { api, cfg, pluginId, opts } = context;
 
   api.on?.("before_tool_call", async (event, ctx) => {
+    const preferredLocale = opts.getNotificationLocale ? await opts.getNotificationLocale() : undefined;
+    const locale = resolveSupportedLocale({
+      preferredLocale: preferredLocale ?? cfg.notifications.defaultLocale,
+      envLocale: process.env.LANG,
+    });
     const materialized = buildSecurityEventFromBeforeToolCall(event, ctx);
     if (!materialized) {
       opts.onSignal?.({ hook: "before_tool_call", status: "seen", detail: `tool:${event.toolName}` });
@@ -103,7 +114,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
       await opts.recordDecision?.(
         buildLocalBlockDecision(payload, { decision: "block", reasons: ["paused"] }),
       );
-      return blockResult("claw-guard paused: tool calls are blocked");
+      return blockResult(formatPausedGuardBlock(locale));
     }
 
     const localVerdict = evaluateEvent(cfg, guardEvent);
@@ -144,7 +155,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
             status: "blocked",
             detail: `${richDetail} [remote_evaluate_failed]`,
           });
-          return blockResult("claw-guard blocked because guard server evaluation failed");
+          return blockResult(formatRemoteFailureGuardBlock(locale));
         }
       }
     }
@@ -198,7 +209,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
         status: "blocked",
         detail: `${richDetail} [${formatReasons(reasons)}]`,
       });
-      return blockResult(`claw-guard blocked (${formatReasons(reasons)})`);
+      return blockResult(formatGuardBlockReason(locale, reasons));
     }
 
     if (localDecision === "warn") {

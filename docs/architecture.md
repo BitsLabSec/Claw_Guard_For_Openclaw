@@ -74,6 +74,7 @@ Typical behavior:
 - The injected instruction now requires the agent to compute the skill hash first and write one JSON record per skill under `skill-reports/`.
 - When Claw Guard observes a write into `skill-reports/*.json`, it reads that record and uploads the hash verdict immediately.
 - If remote evaluation fails, fallback behavior depends on `intel.failClosed`.
+- Guard detectors and remote policy still exchange stable reason codes such as `denylist:url` and `dangerous:destructive_command`, but all user-visible warning and block text is localized in `src/i18n/` before delivery.
 
 ## Main Components
 

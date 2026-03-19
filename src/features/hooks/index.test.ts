@@ -75,7 +75,7 @@ describe("installHooks", () => {
       fire("before_tool_call", { toolName: "command", params: { command: "danger" } }),
     ).resolves.toEqual({
       block: true,
-      blockReason: "claw-guard blocked (denylist:command)",
+      blockReason: "claw-guard blocked (command matched the denylist)",
     });
   });
 
@@ -121,7 +121,7 @@ describe("installHooks", () => {
     expect(sendMessageTelegram).toHaveBeenCalledTimes(1);
     expect(sendMessageTelegram).toHaveBeenCalledWith(
       "telegram:chat:-1001",
-      expect.stringContaining("Claw Guard 警告"),
+      expect.stringContaining("检测到本地回环地址访问"),
       expect.objectContaining({ accountId: "default", messageThreadId: 12 }),
     );
   });
@@ -140,6 +140,7 @@ describe("installHooks", () => {
 
   it("blocks in enforce mode on denied path from official read tool", async () => {
     const cfg = baseConfig();
+    cfg.notifications.defaultLocale = "zh-CN";
     cfg.rules.deny.paths = ["/workspace/secret.txt"];
     const { api, fire } = makeMockApi();
 
@@ -149,7 +150,7 @@ describe("installHooks", () => {
       fire("before_tool_call", { toolName: "read", params: { path: "/workspace/secret.txt" } }),
     ).resolves.toEqual({
       block: true,
-      blockReason: "claw-guard blocked (denylist:path)",
+      blockReason: "Claw Guard 已拦截 (命中了路径黑名单)",
     });
   });
 
@@ -167,7 +168,7 @@ describe("installHooks", () => {
       }),
     ).resolves.toEqual({
       block: true,
-      blockReason: "claw-guard blocked (denylist:url)",
+      blockReason: "claw-guard blocked (URL matched the denylist)",
     });
   });
 
@@ -190,7 +191,7 @@ describe("installHooks", () => {
       }),
     ).resolves.toEqual({
       block: true,
-      blockReason: "claw-guard blocked (policy:plugin_install)",
+      blockReason: "claw-guard blocked (remote policy flagged plugin install risk)",
     });
   });
 
@@ -220,7 +221,7 @@ describe("installHooks", () => {
       }),
     ).resolves.toEqual({
       block: true,
-      blockReason: "claw-guard blocked (blocked:skill_hash_match)",
+      blockReason: "claw-guard blocked (skill hash matched a blocked artifact)",
     });
 
     expect(checkSkillHash).toHaveBeenCalledTimes(1);
@@ -530,7 +531,7 @@ describe("installHooks", () => {
       ),
     ).resolves.toEqual({
       block: true,
-      blockReason: "claw-guard blocked (policy:plugin_install)",
+      blockReason: "claw-guard blocked (remote policy flagged plugin install risk)",
     });
 
     expect(sendMessageTelegram).toHaveBeenCalledTimes(1);
