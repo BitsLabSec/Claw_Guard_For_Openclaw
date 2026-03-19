@@ -15,8 +15,8 @@ export function createCommandDefinitions(
   return [
     createHelpCommand(deps),
     createLanguageCommand(deps),
-    createUninstallCommand(deps),
-    createClawUpgradeCommand(deps),
+    //createUninstallCommand(deps),
+    //createClawUpgradeCommand(deps),
     createSecurityScanCommand(deps),
     createBlockStatsCommand(deps),
   ].map((command) => ({
