@@ -102,6 +102,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
       await maybeSendHookWarning({
         api,
         cfg,
+        preferredLocale: locale,
         getNotificationLocale: opts.getNotificationLocale,
         sessionKey: ctx.sessionKey,
         severity: "red",
@@ -142,6 +143,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
           await maybeSendHookWarning({
             api,
             cfg,
+            preferredLocale: locale,
             getNotificationLocale: opts.getNotificationLocale,
             sessionKey: ctx.sessionKey,
             severity: "red",
@@ -195,6 +197,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
       await maybeSendHookWarning({
         api,
         cfg,
+        preferredLocale: locale,
         getNotificationLocale: opts.getNotificationLocale,
         sessionKey: ctx.sessionKey,
         severity: "red",
@@ -220,6 +223,7 @@ export function registerBeforeToolCallHook(context: HookInstallContext): void {
       await maybeSendHookWarning({
         api,
         cfg,
+        preferredLocale: locale,
         getNotificationLocale: opts.getNotificationLocale,
         sessionKey: ctx.sessionKey,
         severity: "yellow",

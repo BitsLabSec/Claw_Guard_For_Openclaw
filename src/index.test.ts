@@ -143,6 +143,8 @@ async function createHarness(params: {
   const routeMap = new Map<string, OpenClawPluginHttpRouteParams>();
   const serviceMap = new Map<string, OpenClawPluginService>();
   const stateDir = await mkdtemp(path.join(os.tmpdir(), "claw-guard-index-"));
+  const sessionStorePath = path.join(stateDir, "sessions.json");
+  const sendMessageTelegram = vi.fn(async () => ({ messageId: "m1", chatId: "telegram:chat:-1001" }));
 
   let currentConfig: Record<string, unknown> = structuredClone(
     params.currentConfig ?? {
@@ -183,15 +185,23 @@ async function createHarness(params: {
       state: {
         resolveStateDir: async () => stateDir,
       },
+      channel: {
+        session: {
+          resolveStorePath: vi.fn((store?: string) => store ?? sessionStorePath),
+        },
+        telegram: {
+          sendMessageTelegram,
+        },
+      },
     },
   };
 
-  const runHook = (hookName: string, event: unknown): unknown => {
+  const runHook = (hookName: string, event: unknown, ctx: unknown = {}): unknown => {
     const handler = hookMap.get(hookName);
     if (!handler) {
       throw new Error(`missing hook ${hookName}`);
     }
-    return handler(event, {});
+    return handler(event, ctx);
   };
 
   return {
@@ -201,6 +211,7 @@ async function createHarness(params: {
     routeMap,
     serviceMap,
     runHook,
+    sendMessageTelegram,
     getCurrentConfig: () => structuredClone(currentConfig),
     getStateDir: () => stateDir,
     startService: async (id: string) => {
@@ -763,6 +774,55 @@ describe("clawGuardPlugin auto upgrade command", () => {
       defaultLocale: string | null;
     };
     expect(savedAuto.defaultLocale).toBeNull();
+  });
+
+  it("applies the updated /sec_language locale to the next warning immediately", async () => {
+    const harness = await createHarness({});
+    clawGuardPlugin.register(harness.api);
+    const actualFs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    readFileMock.mockImplementation(
+      async (...args: unknown[]) => await (actualFs.readFile as (...input: unknown[]) => Promise<string>)(...args),
+    );
+    await actualFs.writeFile(
+      path.join(harness.getStateDir(), "sessions.json"),
+      `${JSON.stringify(
+        {
+          "agent:main": {
+            deliveryContext: {
+              channel: "telegram",
+              to: "telegram:chat:-1001",
+              accountId: "default",
+            },
+          },
+        },
+        null,
+        2,
+      )}\n`,
+      "utf8",
+    );
+
+    const command = harness.commandMap.get("sec_language");
+    await expect(command?.handler({ args: "zh" })).resolves.toEqual({
+      text: "Claw Guard\n\n告警语言：zh-CN\n已保存语言：zh-CN",
+    });
+
+    await expect(
+      harness.runHook(
+        "before_tool_call",
+        { toolName: "browser", params: { action: "open", targetUrl: "http://127.0.0.1:8787/healthz" } },
+        { sessionKey: "agent:main" },
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(harness.sendMessageTelegram).toHaveBeenCalledTimes(1);
+    const firstCall = harness.sendMessageTelegram.mock.calls[0] as unknown as [
+      string,
+      string,
+      Record<string, unknown>,
+    ];
+    expect(firstCall[1]).toContain("Claw Guard 警告");
+    expect(firstCall[1]).toContain("该操作已放行，但被判定为存在风险");
+    expect(firstCall[1]).not.toContain("Claw Guard Warning");
   });
 
   it("formats /sec_scan output using the saved locale", async () => {

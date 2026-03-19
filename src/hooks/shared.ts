@@ -81,6 +81,7 @@ export function blockResult(reason: string): PluginHookBeforeToolCallResult {
 export async function maybeSendHookWarning(params: {
   api: OpenClawPluginApi;
   cfg: ClawGuardConfig;
+  preferredLocale?: string;
   getNotificationLocale?: () => Promise<string | undefined>;
   sessionKey?: string;
   severity: "yellow" | "red";
@@ -92,7 +93,9 @@ export async function maybeSendHookWarning(params: {
   if (!params.sessionKey || params.reasons.length === 0) {
     return;
   }
-  const preferredLocale = params.getNotificationLocale ? await params.getNotificationLocale() : undefined;
+  const preferredLocale =
+    params.preferredLocale ??
+    (params.getNotificationLocale ? await params.getNotificationLocale() : undefined);
   await sendChannelWarning({ ...params, preferredLocale });
 }
 
