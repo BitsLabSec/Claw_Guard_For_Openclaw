@@ -53,7 +53,7 @@ export const zhCNCatalog: GuardNoticeCatalog = {
     if (message.mode === "launch_started") {
       return [
         "卸载任务已在后台启动，OpenClaw 会在几秒内断开连接。",
-        "默认行为：官方卸载 service/state/workspace/app，然后尝试删除 CLI。",
+        "默认行为：官方卸载 service/state/workspace/app，额外停止残留 gateway 进程，并仅在 CLI 看起来像包管理器全局安装时自动删除它。",
         `log: ${message.logPath ?? "unavailable"}`,
       ].join("\n");
     }

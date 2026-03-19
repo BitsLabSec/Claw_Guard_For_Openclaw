@@ -16,6 +16,22 @@ describe("buildOpenClawUninstallRunnerSource", () => {
     expect(script).toContain('"label":"bun"');
   });
 
+  it("stops lingering gateway processes after the official uninstall", () => {
+    const script = buildOpenClawUninstallRunnerSource("darwin");
+
+    expect(script).toContain("function listLingeringGatewayPids()");
+    expect(script).toContain('run("kill", ["-TERM", String(pid)])');
+    expect(script).toContain("Stopping lingering OpenClaw gateway processes:");
+  });
+
+  it("only removes package-manager installs automatically", () => {
+    const script = buildOpenClawUninstallRunnerSource("linux");
+
+    expect(script).toContain("function inspectCliInstall()");
+    expect(script).toContain("removableByPackageManager");
+    expect(script).toContain("CLI removal skipped because the executable does not look like a package-manager global install.");
+  });
+
   it("includes Windows command candidates", () => {
     const script = buildOpenClawUninstallRunnerSource("win32");
 
@@ -23,6 +39,7 @@ describe("buildOpenClawUninstallRunnerSource", () => {
     expect(script).toContain("npm.cmd");
     expect(script).toContain("pnpm.cmd");
     expect(script).toContain("bun.exe");
+    expect(script).toContain('run("taskkill", ["/PID", String(pid), "/T", "/F"])');
   });
 
   it("does not rely on shell-specific gateway teardown", () => {

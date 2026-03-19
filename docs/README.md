@@ -7,6 +7,7 @@ Files:
 - `architecture.md`: plugin structure, runtime flow, and security decisions
 - `modular-refactor.md`: target modular architecture for future commands, hooks, and risk scanners
 - `configuration.md`: manifest config model, dashboard, i18n, and command surface
+- `uninstall-flow.md`: uninstall behavior, process teardown, and CLI removal rules
 - `release.md`: local packaging and GitHub Release workflow
 - `server-api.md`: HTTP contract between `Claw_Guard` and `Claw_Guard_Server`
 

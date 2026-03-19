@@ -148,6 +148,8 @@ export function buildOpenClawUninstallRunnerSource(platform: NodeJS.Platform = p
   const pmPlans = JSON.stringify(packageManagerPlans(platform));
 
   return `
+const { lstatSync, realpathSync } = require("node:fs");
+const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const cliCandidates = ${cliCandidates};
@@ -192,11 +194,181 @@ function tryRun(candidates, args) {
   return { ok: false, detail: lastDetail || "command not found" };
 }
 
+function resolveCommandPath(command) {
+  const candidates = [];
+  const pathValue = String(process.env.PATH || "");
+  const pathEntries = pathValue.split(path.delimiter).map((entry) => entry.trim()).filter(Boolean);
+
+  if (path.isAbsolute(command)) {
+    candidates.push(command);
+  } else {
+    for (const entry of pathEntries) {
+      candidates.push(path.join(entry, command));
+    }
+  }
+
+  if (process.platform === "win32") {
+    const withExt = [];
+    const extList = String(process.env.PATHEXT || ".COM;.EXE;.BAT;.CMD")
+      .split(";")
+      .map((ext) => ext.trim())
+      .filter(Boolean);
+    for (const candidate of candidates) {
+      withExt.push(candidate);
+      if (!path.extname(candidate)) {
+        for (const ext of extList) {
+          withExt.push(candidate + ext);
+        }
+      }
+    }
+    return withExt.find((candidate) => {
+      const result = runCapture(candidate, ["--version"]);
+      return result.ok || !result.missing;
+    }) || null;
+  }
+
+  return candidates.find((candidate) => {
+    const result = runCapture(candidate, ["--version"]);
+    return result.ok || !result.missing;
+  }) || null;
+}
+
+function inspectCliInstall() {
+  for (const command of cliCandidates) {
+    const executablePath = resolveCommandPath(command);
+    if (!executablePath) {
+      continue;
+    }
+
+    let realPath = executablePath;
+    let symlink = false;
+    try {
+      symlink = lstatSync(executablePath).isSymbolicLink();
+      realPath = realpathSync(executablePath);
+    } catch {}
+
+    const normalizedExecutable = executablePath.replace(/\\\\/g, "/");
+    const normalizedReal = realPath.replace(/\\\\/g, "/");
+    const fromNodeModules =
+      normalizedReal.includes("/node_modules/openclaw/") ||
+      normalizedExecutable.includes("/node_modules/.bin/openclaw");
+
+    return {
+      command,
+      executablePath,
+      realPath,
+      symlink,
+      removableByPackageManager: fromNodeModules,
+    };
+  }
+
+  return null;
+}
+
+function runCapture(command, args) {
+  const result = spawnSync(command, args, {
+    env: process.env,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+
+  const stdout = typeof result.stdout === "string" ? result.stdout : "";
+  const stderr = typeof result.stderr === "string" ? result.stderr : "";
+
+  if (result.error) {
+    const code = result.error && typeof result.error === "object" && "code" in result.error ? String(result.error.code) : "";
+    return { ok: false, missing: code === "ENOENT", detail: String(result.error), stdout, stderr };
+  }
+
+  return {
+    ok: result.status === 0,
+    missing: false,
+    detail: result.status === null ? "terminated" : "exit " + String(result.status),
+    stdout,
+    stderr,
+  };
+}
+
+function listLingeringGatewayPids() {
+  if (process.platform === "win32") {
+    const script = [
+      "$matches = Get-CimInstance Win32_Process | Where-Object {",
+      '  $_.CommandLine -and ($_.CommandLine -match "openclaw") -and ($_.CommandLine -match "gateway")',
+      "}",
+      "$matches | ForEach-Object { $_.ProcessId }",
+    ].join("; ");
+    const result = runCapture("powershell.exe", ["-NoProfile", "-Command", script]);
+    if (!result.ok) {
+      return [];
+    }
+    return result.stdout
+      .split(/\\r?\\n/)
+      .map((line) => line.trim())
+      .filter((line) => /^\\d+$/.test(line))
+      .map((line) => Number.parseInt(line, 10));
+  }
+
+  const result = runCapture("ps", ["-axo", "pid=,command="]);
+  if (!result.ok) {
+    return [];
+  }
+  return result.stdout
+    .split(/\\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const match = /^(\\d+)\\s+(.+)$/.exec(line);
+      if (!match) {
+        return null;
+      }
+      return {
+        pid: Number.parseInt(match[1], 10),
+        commandLine: match[2],
+      };
+    })
+    .filter((entry) => entry && entry.pid !== process.pid)
+    .filter((entry) => /(^|\\s|\\/|\\\\)openclaw(\\s|$)/.test(entry.commandLine) && /(^|\\s)gateway(\\s|$)/.test(entry.commandLine))
+    .map((entry) => entry.pid);
+}
+
+function stopLingeringGatewayProcesses() {
+  // Official uninstall handles launchd/systemd/schtasks services, but test runs often
+  // start a foreground gateway process that survives service removal.
+  const pids = Array.from(new Set(listLingeringGatewayPids()));
+  if (pids.length === 0) {
+    log("No lingering OpenClaw gateway processes detected.");
+    return true;
+  }
+
+  log("Stopping lingering OpenClaw gateway processes: " + pids.join(", "));
+  let allStopped = true;
+
+  for (const pid of pids) {
+    const result =
+      process.platform === "win32"
+        ? run("taskkill", ["/PID", String(pid), "/T", "/F"])
+        : run("kill", ["-TERM", String(pid)]);
+
+    if (!result.ok) {
+      allStopped = false;
+      log("Failed to stop PID " + String(pid) + ": " + result.detail);
+    }
+  }
+
+  return allStopped;
+}
+
 log("Starting OpenClaw uninstall: service, state, workspace, app, then CLI.");
 
 const nodePath = process.env.OPENCLAW_NODE_PATH || "";
 const entryPath = process.env.OPENCLAW_ENTRY_PATH || "";
 let uninstallResult = { ok: false, detail: "not started" };
+const cliInstall = inspectCliInstall();
+
+if (cliInstall) {
+  log("Detected OpenClaw CLI at " + cliInstall.executablePath + ".");
+}
 
 if (nodePath && entryPath) {
   uninstallResult = run(nodePath, [entryPath, "uninstall", "--all", "--yes", "--non-interactive"]);
@@ -213,20 +385,36 @@ if (!uninstallResult.ok) {
 }
 
 log("Official uninstall completed. Removing CLI.");
-
-let removed = false;
-for (const plan of packageManagerPlans) {
-  const result = tryRun(plan.candidates, plan.args);
-  if (result.ok) {
-    log("Removed CLI with " + plan.label + ".");
-    removed = true;
-    break;
-  }
-  log(plan.label + " CLI removal skipped/failed: " + result.detail);
+const stoppedLingering = stopLingeringGatewayProcesses();
+if (!stoppedLingering) {
+  log("Some lingering OpenClaw gateway processes could not be stopped automatically.");
 }
 
-if (!removed) {
-  log("Automatic CLI removal failed; OpenClaw CLI may still be installed.");
+if (!cliInstall) {
+  log("OpenClaw CLI executable not found on PATH after uninstall.");
+} else if (cliInstall.removableByPackageManager) {
+  let removed = false;
+  for (const plan of packageManagerPlans) {
+    const result = tryRun(plan.candidates, plan.args);
+    if (result.ok) {
+      log("Removed CLI with " + plan.label + ".");
+      removed = true;
+      break;
+    }
+    log(plan.label + " CLI removal skipped/failed: " + result.detail);
+  }
+
+  if (!removed) {
+    log("Automatic CLI removal failed; OpenClaw CLI may still be installed.");
+    log("Detected executable: " + cliInstall.executablePath);
+  }
+} else {
+  log("CLI removal skipped because the executable does not look like a package-manager global install.");
+  log("Detected executable: " + cliInstall.executablePath);
+  if (cliInstall.realPath && cliInstall.realPath !== cliInstall.executablePath) {
+    log("Resolved target: " + cliInstall.realPath);
+  }
+  log("Remove this install manually after confirming how it was launched.");
 }
 `.trim();
 }

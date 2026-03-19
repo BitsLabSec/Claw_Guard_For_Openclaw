@@ -53,7 +53,7 @@ export const enUSCatalog: GuardNoticeCatalog = {
     if (message.mode === "launch_started") {
       return [
         "Uninstall started in the background. OpenClaw may disconnect within a few seconds.",
-        "Default behavior: uninstall service/state/workspace/app, then try to remove the CLI.",
+        "Default behavior: uninstall service/state/workspace/app, stop lingering gateway processes, then remove the CLI when it looks like a package-manager install.",
         `log: ${message.logPath ?? "unavailable"}`,
       ].join("\n");
     }
