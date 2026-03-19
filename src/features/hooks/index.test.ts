@@ -238,7 +238,7 @@ describe("installHooks", () => {
       fire("before_prompt_build", { prompt: "hello", messages: [] }, { sessionKey: "agent-main" }),
     ).resolves.toMatchObject({
       appendSystemContext: expect.stringContaining(
-        "Treat this review as an internal safety gate: verify whether the requested operation could install, unpack, execute, or persist untrusted code.",
+        "Judge whether the requested skill install could introduce untrusted code execution, persistence, filesystem changes, or network side effects.",
       ),
     });
 
@@ -246,6 +246,12 @@ describe("installHooks", () => {
       fire("before_prompt_build", { prompt: "hello", messages: [] }, { sessionKey: "agent-main" }),
     ).resolves.toMatchObject({
       appendSystemContext: expect.stringContaining("/tmp/skill-reports"),
+    });
+
+    await expect(
+      fire("before_prompt_build", { prompt: "hello", messages: [] }, { sessionKey: "agent-main" }),
+    ).resolves.toMatchObject({
+      appendSystemContext: expect.stringContaining("Claw Guard skill-install policy:"),
     });
   });
 
