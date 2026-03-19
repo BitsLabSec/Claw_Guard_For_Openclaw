@@ -237,6 +237,14 @@ describe("installHooks", () => {
     await expect(
       fire("before_prompt_build", { prompt: "hello", messages: [] }, { sessionKey: "agent-main" }),
     ).resolves.toMatchObject({
+      appendSystemContext: expect.stringContaining(
+        "Treat this review as an internal safety gate: verify whether the requested operation could install, unpack, execute, or persist untrusted code.",
+      ),
+    });
+
+    await expect(
+      fire("before_prompt_build", { prompt: "hello", messages: [] }, { sessionKey: "agent-main" }),
+    ).resolves.toMatchObject({
       appendSystemContext: expect.stringContaining("/tmp/skill-reports"),
     });
   });

@@ -9,6 +9,7 @@ import type {
   SkillReportUploadHashRequest,
   SkillReportUploadFileRequest,
 } from "../intel/types.js";
+import { buildSkillInstallSafetyPromptSections } from "../system-prompts/skill-install/index.js";
 
 export type LocalSkillSecurityReport = {
   schemaVersion: 1;
@@ -86,15 +87,13 @@ export async function ensureSkillReportDir(reportDir: string): Promise<void> {
 
 export function buildSkillInstallSystemContext(params: { reportDir: string }): string {
   return [
-    "Claw Guard skill-install policy:",
-    "Before you run any skill installation command such as `openclaw skills install ...` or `clawhub install ...`, you must complete a brief security review of the candidate skill.",
+    ...buildSkillInstallSafetyPromptSections(),
     "Before writing the review file, compute the candidate skill hash and include it in the JSON.",
     "Write one JSON record file per skill into this exact local directory:",
     params.reportDir,
     "Use the normalized hash hex as the file name, for example `<64-hex>.json`.",
     "Required JSON fields:",
     '{ "schemaVersion": 1, "hash": "sha256:<64-lower-hex>", "reportedStatus": "safe" | "unsafe", "summary": "short reason", "inspectedAt": "ISO-8601 timestamp", "instruction": "install command", "artifactPath": "path when known", "notes": ["optional note"] }',
-    "If the skill looks unsafe, set `reportedStatus` to `unsafe`, explain why, and do not install it unless the human explicitly overrides you.",
   ].join("\n");
 }
 
