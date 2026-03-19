@@ -9,6 +9,14 @@ English | [简体中文](./README.zh-CN.md) | [日本語](./README.ja-JP.md) | [
 Claw Guard is an OpenClaw security plugin that adds a local guard layer in front of risky agent activity.
 It can warn, block, audit, pause the gateway, expose a dashboard, and optionally talk to a remote policy service.
 
+## Why Claw Guard?
+1. Shared threat intelligence: Claw Guard can share malicious skill detections across the OpenClaw ecosystem, so one confirmed threat can help protect every other user.
+2. Distributed AI review: suspicious skills can be evaluated both by each user's local OpenClaw model and by Claw Guard's cloud-side analysis pipeline for broader verification.
+3. Dual-layer detection: protection does not rely on a single checkpoint. Claw Guard combines local inspection with optional cloud detection.
+4. Broad coverage: Claw Guard is designed to inspect risky skills, files, commands, and URLs.
+5. Real-time response: confirmed malicious behavior can be blocked immediately, while lower-confidence or risky behavior can trigger warnings for the user.
+6. Privacy-aware uploads: the plugin is designed not to upload user secrets or full private content. The remote side receives security-relevant metadata such as skills, file paths, command lines, URLs, and OpenClaw tool-call context. The server implementation is also planned to be open sourced.
+
 ## Install
 
 If you want OpenClaw to install the plugin for you, send the agent this prompt:
@@ -24,12 +32,6 @@ If you want to install Claw Guard directly from npm, use the published package w
 
 ```bash
 openclaw plugins install @bitslabguard/claw-guard
-```
-
-To install a specific version:
-
-```bash
-openclaw plugins install @bitslabguard/claw-guard@0.0.3
 ```
 
 ## Install From GitHub Release
@@ -59,7 +61,6 @@ If your running Gateway has not picked up the new plugin yet, restart OpenClaw o
 - Applies local allow/deny rules for commands, paths, and URLs
 - Sends localized warning or block notices back into chat channels
 - Exposes a built-in dashboard for status, scans, pause, resume, and settings
-- Supports emergency pause and resume with snapshot-based recovery
 - Records structured audit logs
 - Optionally uploads events to `Claw_Guard_Server` for remote policy decisions
 
@@ -68,30 +69,12 @@ If your running Gateway has not picked up the new plugin yet, restart OpenClaw o
 - `before_tool_call` risk filtering for commands, paths, URLs, and generic tools
 - `message_received` interception for install-style instructions
 - Dashboard settings for mode, locale, auto-upgrade, pause defaults, interception, and intel
-- Auto-upgrade background service
-- Config security scan and public exposure scan
 - Chat commands for operator workflows:
   - `/sec_help`
-  - `/uninstall`
-  - `/uninstall confirm <token>`
-  - `/sec_openclaw_upgrade`
-  - `/sec_openclaw_upgrade confirm <token>`
   - `/sec_scan`
   - `/sec_language [auto|locale]`
   - `/sec_block_stats [count]`
 
-## Dashboard
-
-Claw Guard ships a built-in dashboard implemented with Preact.
-
-The dashboard keeps support for:
-
-- runtime status
-- recent hook signals
-- audit summary
-- security scans
-- pause and resume actions
-- settings for `autoUpgrade`, locale, interception, intel, and pause defaults
 
 ## Installation
 
@@ -161,27 +144,3 @@ Run the main validation path:
 ```bash
 npm run check
 ```
-
-## Release
-
-Update the version in both manifests:
-
-```bash
-npm run release:version -- 0.0.3
-```
-
-Create the release archive:
-
-```bash
-npm run build
-npm run release:pack
-```
-
-Release details are documented in [docs/release.md](./docs/release.md).
-
-## Project Docs
-
-- [docs/README.md](./docs/README.md)
-- [docs/architecture.md](./docs/architecture.md)
-- [docs/release.md](./docs/release.md)
-- [docs/server-api.md](./docs/server-api.md)
