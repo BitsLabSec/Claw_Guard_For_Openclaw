@@ -226,6 +226,10 @@ function translateZhConfigFinding(finding: ConfigSecurityFinding): ConfigSecurit
       title: "插件加载路径包含相对目录或临时目录",
       recommendation: "请改用稳定的绝对路径，并避免临时目录。",
     },
+    "plaintext-model-api-keys-in-config": {
+      title: "检测到配置文件中直接存放模型 API Key",
+      recommendation: "如需更安全的共享、备份和运维流程，建议迁移到 env/file/exec SecretRef。",
+    },
     "plaintext-secrets-in-config": {
       title: "检测到配置文件中存在明文密钥",
       recommendation: "请把密钥迁移到环境变量，并保持配置文件不含敏感值。",

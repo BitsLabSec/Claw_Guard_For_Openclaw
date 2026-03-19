@@ -173,6 +173,10 @@ function looksLikeEnvReference(value: string): boolean {
   return /^\$\{[^}]+\}$/.test(trimmed) || /^\$[A-Z0-9_]+$/i.test(trimmed);
 }
 
+function isModelApiKeyPath(pathValue: string): boolean {
+  return /^models\.providers\.[^.]+\.apiKey$/i.test(pathValue);
+}
+
 function collectPlaintextSecretPaths(value: unknown, prefix = "", out: string[] = []): string[] {
   if (Array.isArray(value)) {
     value.forEach((entry, index) => {
@@ -576,12 +580,24 @@ export function createConfigSecurityScanner(
       }
 
       const plaintextSecretPaths = collectPlaintextSecretPaths(config);
-      if (plaintextSecretPaths.length > 0) {
+      const plaintextModelApiKeyPaths = plaintextSecretPaths.filter((pathValue) => isModelApiKeyPath(pathValue));
+      const plaintextGeneralSecretPaths = plaintextSecretPaths.filter((pathValue) => !isModelApiKeyPath(pathValue));
+      if (plaintextModelApiKeyPaths.length > 0) {
+        addFinding(findings, {
+          id: "plaintext-model-api-keys-in-config",
+          severity: "low",
+          title: "Detected model API keys stored directly in config",
+          details: plaintextModelApiKeyPaths.slice(0, 8).join(", "),
+          recommendation:
+            "Prefer env/file/exec SecretRef storage for model API keys when you need safer sharing, backups, or repo hygiene.",
+        });
+      }
+      if (plaintextGeneralSecretPaths.length > 0) {
         addFinding(findings, {
           id: "plaintext-secrets-in-config",
           severity: "medium",
           title: "Detected plaintext secrets stored in config",
-          details: plaintextSecretPaths.slice(0, 8).join(", "),
+          details: plaintextGeneralSecretPaths.slice(0, 8).join(", "),
           recommendation: "Move secrets to environment variables and keep config sanitized.",
         });
       }

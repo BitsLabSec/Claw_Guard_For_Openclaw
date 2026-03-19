@@ -146,6 +146,59 @@ describe("createConfigSecurityScanner", () => {
     expect(ids).toContain("config-file-permissions-too-open");
   });
 
+  it("downgrades plaintext model api keys to a low-severity hygiene finding", async () => {
+    const scanner = createConfigSecurityScanner({
+      loadConfig: async () => ({
+        models: {
+          providers: {
+            openai: {
+              baseUrl: "https://api.openai.com",
+              apiKey: "sk-test-plain-config-value",
+              models: [],
+            },
+          },
+        },
+      }),
+    });
+
+    const report = await scanner.scan();
+    const ids = findingIds(report);
+    const modelFinding = report.findings.find((finding) => finding.id === "plaintext-model-api-keys-in-config");
+
+    expect(ids).toContain("plaintext-model-api-keys-in-config");
+    expect(ids).not.toContain("plaintext-secrets-in-config");
+    expect(modelFinding?.severity).toBe("low");
+  });
+
+  it("keeps non-model plaintext secrets at medium severity", async () => {
+    const scanner = createConfigSecurityScanner({
+      loadConfig: async () => ({
+        gateway: {
+          auth: {
+            token: "super-secret-token-value",
+          },
+        },
+        models: {
+          providers: {
+            openai: {
+              baseUrl: "https://api.openai.com",
+              apiKey: "sk-test-plain-config-value",
+              models: [],
+            },
+          },
+        },
+      }),
+    });
+
+    const report = await scanner.scan();
+    const ids = findingIds(report);
+    const generalFinding = report.findings.find((finding) => finding.id === "plaintext-secrets-in-config");
+
+    expect(ids).toContain("plaintext-model-api-keys-in-config");
+    expect(ids).toContain("plaintext-secrets-in-config");
+    expect(generalFinding?.severity).toBe("medium");
+  });
+
   it("detects claw-guard unsafe plugin config", async () => {
     const scanner = createConfigSecurityScanner({
       loadConfig: async () => ({
