@@ -791,6 +791,7 @@ describe("clawGuardPlugin auto upgrade command", () => {
     expect(text).toContain("Claw Guard");
     expect(text).toContain("安全扫描结果");
     expect(text).toContain("Gateway 认证已被关闭");
+    expect(text).not.toContain("公网暴露");
     expect(text).not.toContain("\"config\"");
   });
 
@@ -820,6 +821,7 @@ describe("clawGuardPlugin auto upgrade command", () => {
     expect(text).toContain("Claw Guard");
     expect(text).toContain("Security Scan");
     expect(text).toContain("Gateway authentication is disabled");
+    expect(text).not.toContain("Public Exposure");
     expect(text).not.toContain("\"exposure\"");
   });
 

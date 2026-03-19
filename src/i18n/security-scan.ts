@@ -86,7 +86,6 @@ export function formatSecurityScanText(
   translator: SecurityScanTranslator = {},
 ): string {
   const configFindings = result.config?.findings ?? [];
-  const exposureFindings = result.exposure?.findings ?? [];
   const lines = [labels.title];
 
   if (result.scannedAt) {
@@ -108,17 +107,20 @@ export function formatSecurityScanText(
     );
   }
 
-  lines.push("");
-  lines.push(labels.exposureTitle);
-  if (exposureFindings.length === 0) {
-    lines.push(labels.noFindings);
-  } else {
-    lines.push(`${labels.findings}: ${exposureFindings.length}`);
-    lines.push(
-      exposureFindings
-        .map((finding) => formatExposureFinding(labels, finding, translator.translateExposureFinding))
-        .join("\n"),
-    );
+  if (result.exposure) {
+    const exposureFindings = result.exposure.findings ?? [];
+    lines.push("");
+    lines.push(labels.exposureTitle);
+    if (exposureFindings.length === 0) {
+      lines.push(labels.noFindings);
+    } else {
+      lines.push(`${labels.findings}: ${exposureFindings.length}`);
+      lines.push(
+        exposureFindings
+          .map((finding) => formatExposureFinding(labels, finding, translator.translateExposureFinding))
+          .join("\n"),
+      );
+    }
   }
 
   return lines.join("\n");

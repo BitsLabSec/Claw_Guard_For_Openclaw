@@ -3,7 +3,7 @@ import type { OpenClawPluginCommandDefinition } from "../../openclaw.js";
 import type { SecurityScanCommandResult } from "../../i18n/security-scan.js";
 import type { CreateCommandDefinitionsDeps } from "./types.js";
 
-// Aggregate both local scanners behind one operator-facing command.
+// Keep the chat command focused on config risk so the dashboard owns the broader multi-scan workflow.
 export function createSecurityScanCommand(deps: CreateCommandDefinitionsDeps): OpenClawPluginCommandDefinition {
   return {
     name: "sec_scan",
@@ -15,7 +15,12 @@ export function createSecurityScanCommand(deps: CreateCommandDefinitionsDeps): O
         preferredLocale,
         envLocale: process.env.LANG,
       });
-      const result = await deps.operations.runSecurityScan() as SecurityScanCommandResult;
+      const config = await deps.operations.runConfigScan() as SecurityScanCommandResult["config"];
+      const result: SecurityScanCommandResult = {
+        ok: true,
+        scannedAt: config?.scannedAt ?? new Date().toISOString(),
+        config,
+      };
       return { text: formatSecurityScanCommand(responseLocale, result) };
     },
   };
