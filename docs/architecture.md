@@ -64,6 +64,9 @@ Local guard decisions:
 Typical behavior:
 
 - Local rules evaluate commands, paths, and URLs.
+- The local guard now uses a two-tier command taxonomy:
+  - red-line operations default to `block`, including destructive disk/system actions, remote script execution, code-injection chains, credential exfiltration, reverse shells, persistence mutation, auth tampering, and core permission tampering
+  - yellow-line operations default to `warn`, including `sudo`, package installs that change the environment, `docker run`, firewall rule changes, known service start/stop/restart, localhost access, and broad sensitive-path access
 - Unknown or partially-modeled tools fall back to generic `tool_call` evaluation instead of bypassing the guard.
 - Install operations can be intercepted from message text.
 - Remote policy can upgrade or confirm the decision.

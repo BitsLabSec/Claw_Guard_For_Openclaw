@@ -1,6 +1,6 @@
 import type { ClawGuardConfig } from "../config/types.js";
 import type { GuardEvent, GuardVerdict } from "./types.js";
-import { anyMatch, SENSITIVE_PATH_PATTERN } from "./shared.js";
+import { anyMatch, CRITICAL_SENSITIVE_PATH_PATTERN, SENSITIVE_PATH_PATTERN } from "./shared.js";
 
 export function evaluateFileEvent(
   cfg: ClawGuardConfig,
@@ -11,6 +11,12 @@ export function evaluateFileEvent(
   }
   if (anyMatch(cfg.rules.deny.paths, event.path)) {
     return { decision: "block", reasons: ["denylist:path"] };
+  }
+  if (CRITICAL_SENSITIVE_PATH_PATTERN.test(event.path)) {
+    return {
+      decision: event.action === "read" ? "warn" : "block",
+      reasons: ["dangerous:critical_sensitive_path"],
+    };
   }
   if (SENSITIVE_PATH_PATTERN.test(event.path)) {
     return {
