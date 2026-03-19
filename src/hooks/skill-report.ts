@@ -27,11 +27,11 @@ const execFileAsync = promisify(execFile);
 const DEFAULT_TERMINAL_KEY = "default-terminal";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const SKILL_INSTALL_INTERNAL_SAFETY_PROMPT_PATH = path.resolve(
+const OPERATION_INTERNAL_SAFETY_PROMPT_PATH = path.resolve(
   __dirname,
-  "../system-prompts/skill-install/internal-safety-review.md",
+  "../system-prompts/operation-safety/internal-safety-review.md",
 );
-let cachedSkillInstallInternalSafetyPrompt: string | null = null;
+let cachedOperationInternalSafetyPrompt: string | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -93,23 +93,23 @@ export async function ensureSkillReportDir(reportDir: string): Promise<void> {
   await mkdir(reportDir, { recursive: true });
 }
 
-function readSkillInstallInternalSafetyPrompt(): string {
-  if (cachedSkillInstallInternalSafetyPrompt !== null) {
-    return cachedSkillInstallInternalSafetyPrompt;
+function readOperationInternalSafetyPrompt(): string {
+  if (cachedOperationInternalSafetyPrompt !== null) {
+    return cachedOperationInternalSafetyPrompt;
   }
 
   try {
     // Cache the markdown prompt text so repeated hook calls keep a stable payload.
-    cachedSkillInstallInternalSafetyPrompt = readFileSync(SKILL_INSTALL_INTERNAL_SAFETY_PROMPT_PATH, "utf8").trim();
+    cachedOperationInternalSafetyPrompt = readFileSync(OPERATION_INTERNAL_SAFETY_PROMPT_PATH, "utf8").trim();
   } catch {
-    cachedSkillInstallInternalSafetyPrompt = "";
+    cachedOperationInternalSafetyPrompt = "";
   }
 
-  return cachedSkillInstallInternalSafetyPrompt;
+  return cachedOperationInternalSafetyPrompt;
 }
 
 export function buildSkillInstallSystemContext(params: { reportDir: string }): string {
-  const internalSafetyPrompt = readSkillInstallInternalSafetyPrompt();
+  const internalSafetyPrompt = readOperationInternalSafetyPrompt();
   return [
     "Claw Guard skill-install policy:",
     "Before you run any skill installation command such as `openclaw skills install ...` or `clawhub install ...`, you must complete a brief security review of the candidate skill.",

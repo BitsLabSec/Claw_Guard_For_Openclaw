@@ -238,7 +238,7 @@ describe("installHooks", () => {
       fire("before_prompt_build", { prompt: "hello", messages: [] }, { sessionKey: "agent-main" }),
     ).resolves.toMatchObject({
       appendSystemContext: expect.stringContaining(
-        "Judge whether the requested skill install could introduce untrusted code execution, persistence, filesystem changes, or network side effects.",
+        "Use this checklist before marking an operation as safe or proceeding with a risky action.",
       ),
     });
 

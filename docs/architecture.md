@@ -61,7 +61,7 @@ Typical behavior:
 - Remote policy can upgrade or confirm the decision.
 - Skill archives and installed skill folders can be matched by hash against server-side intel.
 - Before skill installs, the plugin injects a system instruction that requires the agent to write a local JSON safety report.
-- The core `Claw Guard skill-install policy` lines stay in `src/hooks/skill-report.ts`, and extra internal safety-review text is loaded from `src/system-prompts/skill-install/internal-safety-review.md`.
+- The core `Claw Guard skill-install policy` lines stay in `src/hooks/skill-report.ts`, and extra generic operation-safety review text is loaded from `src/system-prompts/operation-safety/internal-safety-review.md`.
 - The injected instruction now requires the agent to compute the skill hash first and write one JSON record per skill under `skill-reports/`.
 - When Claw Guard observes a write into `skill-reports/*.json`, it reads that record and uploads the hash verdict immediately.
 - If remote evaluation fails, fallback behavior depends on `intel.failClosed`.
@@ -80,7 +80,7 @@ Typical behavior:
 - `src/hooks/before-tool-call.ts`: `before_tool_call` risk evaluation and remote decision flow
 - `src/hooks/after-tool-call.ts`: post-install skill hash lookup flow for download-style installs
 - `src/hooks/skill-report.ts`: local skill review report contract and upload payload builder
-- `src/system-prompts/skill-install/internal-safety-review.md`: extra internal safety-review prompt text appended to the install-review system context
+- `src/system-prompts/operation-safety/internal-safety-review.md`: shared internal safety-review prompt text appended to the install-review system context
 - `src/hooks/message-received.ts`: `message_received` pause gating and observation flow
 - `src/hooks/`: shared hook helpers, tool metadata mapping, warning replies, and decision logs
 - `src/guard/detectors.ts`: detector registry that maps incoming events to risk subjects

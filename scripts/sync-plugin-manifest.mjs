@@ -1,4 +1,4 @@
-import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createReleasePackageJson } from "./create-release-package-json.mjs";
@@ -24,4 +24,5 @@ const distPluginPackageJson = createReleasePackageJson(packageJson, {
 });
 await writeFile(distPackageJson, `${JSON.stringify(distPluginPackageJson, null, 2)}\n`, "utf8");
 await cp(srcAssetsDir, distAssetsDir, { recursive: true, force: true });
+await rm(distSystemPromptsDir, { recursive: true, force: true });
 await cp(srcSystemPromptsDir, distSystemPromptsDir, { recursive: true, force: true });
