@@ -1,6 +1,6 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
 import { createBlockStatsFormatter } from "../block-stats.js";
-import { createDefaultSecurityScanFormatter } from "../security-scan.js";
+import { createLocalizedSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Claw Guard 高リスク警告" : "Claw Guard 警告";
@@ -56,7 +56,7 @@ export const jaJPCatalog: GuardNoticeCatalog = {
                 ? "/uninstall は Windows、macOS、Linux でのみサポートされます。"
                 : `アンインストールの開始に失敗しました: ${message.error ?? "不明なエラー"}`;
   },
-  formatSecurityScanCommand: createDefaultSecurityScanFormatter({
+  formatSecurityScanCommand: createLocalizedSecurityScanFormatter("ja-JP", {
     title: "Claw Guard セキュリティスキャン結果",
     scannedAt: "スキャン時刻",
     configTitle: "設定セキュリティ",

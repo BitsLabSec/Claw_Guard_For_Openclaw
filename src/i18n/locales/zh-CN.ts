@@ -1,6 +1,6 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
 import { createBlockStatsFormatter } from "../block-stats.js";
-import { createZhSecurityScanFormatter } from "../security-scan.js";
+import { createLocalizedSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Claw Guard 高风险警告" : "Claw Guard 警告";
@@ -62,7 +62,7 @@ export const zhCNCatalog: GuardNoticeCatalog = {
     }
     return `启动卸载失败：${message.error ?? "未知错误"}`;
   },
-  formatSecurityScanCommand: createZhSecurityScanFormatter({
+  formatSecurityScanCommand: createLocalizedSecurityScanFormatter("zh-CN", {
     title: "Claw Guard 安全扫描结果",
     scannedAt: "扫描时间",
     configTitle: "配置安全",

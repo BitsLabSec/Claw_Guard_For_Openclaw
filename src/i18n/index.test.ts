@@ -141,4 +141,61 @@ describe("i18n notices", () => {
     expect(message).toContain("如果生产环境希望把告警升级为硬拦截");
     expect(message).toContain("未发现公网暴露问题");
   });
+
+  it("formats translated security scan findings for japanese", () => {
+    const message = formatSecurityScanCommand("ja-JP", {
+      scannedAt: "2026-03-17T00:00:00.000Z",
+      config: {
+        score: 90,
+        summary: { critical: 0, high: 0, medium: 1, low: 0 },
+        findings: [
+          {
+            id: "claw-guard-standard-mode",
+            severity: "medium",
+            title: "Claw Guard runs in standard mode",
+            path: "plugins.entries.claw-guard.config.mode",
+            recommendation: "Use enforce mode in production if warnings should become hard blocks.",
+          },
+        ],
+      },
+    });
+
+    expect(message).toContain("Claw Guard セキュリティスキャン結果");
+    expect(message).toContain("Claw Guard は standard モードで動作しています");
+    expect(message).not.toContain("Use enforce mode in production");
+  });
+
+  it("formats translated security scan findings for french", () => {
+    const message = formatSecurityScanCommand("fr-FR", {
+      scannedAt: "2026-03-17T00:00:00.000Z",
+      config: {
+        score: 80,
+        summary: { critical: 0, high: 1, medium: 0, low: 0 },
+        findings: [
+          {
+            id: "gateway-auth-disabled",
+            severity: "critical",
+            title: "Gateway authentication is disabled",
+            path: "gateway.auth.mode",
+            recommendation: "Use token/password auth mode with strong credentials.",
+          },
+        ],
+      },
+      exposure: {
+        count: 1,
+        findings: [
+          {
+            id: "public-bind-detected",
+            severity: "medium",
+            title: "Detected public network bind configuration",
+          },
+        ],
+      },
+    });
+
+    expect(message).toContain("Resultat de scan de securite Claw Guard");
+    expect(message).toContain("L'authentification Gateway est desactivee");
+    expect(message).toContain("Une configuration de bind reseau public a ete detectee");
+    expect(message).not.toContain("Detected public network bind configuration");
+  });
 });

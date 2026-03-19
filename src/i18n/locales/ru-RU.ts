@@ -1,6 +1,6 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
 import { createBlockStatsFormatter } from "../block-stats.js";
-import { createDefaultSecurityScanFormatter } from "../security-scan.js";
+import { createLocalizedSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Trevozhnoe preduprezhdenie Claw Guard" : "Preduprezhdenie Claw Guard";
@@ -56,7 +56,7 @@ export const ruRUCatalog: GuardNoticeCatalog = {
                 ? "/uninstall podderzhivaetsya tolko na Windows, macOS i Linux."
                 : `Ne udalos zapustit udalenie: ${message.error ?? "neizvestnaya oshibka"}`;
   },
-  formatSecurityScanCommand: createDefaultSecurityScanFormatter({
+  formatSecurityScanCommand: createLocalizedSecurityScanFormatter("ru-RU", {
     title: "Rezultat skanirovaniya bezopasnosti Claw Guard",
     scannedAt: "Vremya skanirovaniya",
     configTitle: "Bezopasnost konfiguratsii",

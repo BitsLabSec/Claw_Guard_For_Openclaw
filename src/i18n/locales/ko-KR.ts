@@ -1,6 +1,6 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
 import { createBlockStatsFormatter } from "../block-stats.js";
-import { createDefaultSecurityScanFormatter } from "../security-scan.js";
+import { createLocalizedSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Claw Guard 고위험 경고" : "Claw Guard 경고";
@@ -56,7 +56,7 @@ export const koKRCatalog: GuardNoticeCatalog = {
                 ? "/uninstall 은 Windows, macOS, Linux 에서만 지원됩니다."
                 : `제거 시작 실패: ${message.error ?? "알 수 없는 오류"}`;
   },
-  formatSecurityScanCommand: createDefaultSecurityScanFormatter({
+  formatSecurityScanCommand: createLocalizedSecurityScanFormatter("ko-KR", {
     title: "Claw Guard 보안 스캔 결과",
     scannedAt: "스캔 시각",
     configTitle: "설정 보안",

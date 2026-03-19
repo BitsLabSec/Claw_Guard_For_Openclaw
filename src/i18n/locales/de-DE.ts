@@ -1,6 +1,6 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
 import { createBlockStatsFormatter } from "../block-stats.js";
-import { createDefaultSecurityScanFormatter } from "../security-scan.js";
+import { createLocalizedSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Claw Guard Alarm" : "Claw Guard Warnung";
@@ -56,7 +56,7 @@ export const deDECatalog: GuardNoticeCatalog = {
                 ? "/uninstall wird nur unter Windows, macOS und Linux unterstuetzt."
                 : `Start der Deinstallation fehlgeschlagen: ${message.error ?? "unbekannter Fehler"}`;
   },
-  formatSecurityScanCommand: createDefaultSecurityScanFormatter({
+  formatSecurityScanCommand: createLocalizedSecurityScanFormatter("de-DE", {
     title: "Claw Guard Sicherheitspruefung",
     scannedAt: "Geprueft am",
     configTitle: "Konfigurationssicherheit",

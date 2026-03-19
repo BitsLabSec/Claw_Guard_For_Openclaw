@@ -1,6 +1,6 @@
 import type { GuardNoticeCatalog, GuardNoticeMessage } from "../types.js";
 import { createBlockStatsFormatter } from "../block-stats.js";
-import { createDefaultSecurityScanFormatter } from "../security-scan.js";
+import { createLocalizedSecurityScanFormatter } from "../security-scan.js";
 
 function format(message: GuardNoticeMessage): string {
   const title = message.severity === "red" ? "Claw Guard Alert" : "Claw Guard Warning";
@@ -62,7 +62,7 @@ export const enUSCatalog: GuardNoticeCatalog = {
     }
     return `Failed to start uninstall: ${message.error ?? "unknown error"}`;
   },
-  formatSecurityScanCommand: createDefaultSecurityScanFormatter({
+  formatSecurityScanCommand: createLocalizedSecurityScanFormatter("en-US", {
     title: "Claw Guard Security Scan",
     scannedAt: "Scanned at",
     configTitle: "Config Security",
